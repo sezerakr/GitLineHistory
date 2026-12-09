@@ -33,6 +33,15 @@
           <LocCanonicalName>.GitLineHistory.ToggleInlineBlame</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ToggleBlameMargin" priority="0x0101" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Toggle Blame Margin</ButtonText>
+          <CanonicalName>.GitLineHistory.ToggleBlameMargin</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ToggleBlameMargin</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -43,6 +52,7 @@
       <IDSymbol name="GitLineHistoryMenu" value="0x1001" />
       <IDSymbol name="GitLineHistoryGroup" value="0x1002" />
       <IDSymbol name="ToggleInlineBlame" value="0x0100" />
+      <IDSymbol name="ToggleBlameMargin" value="0x0101" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>
