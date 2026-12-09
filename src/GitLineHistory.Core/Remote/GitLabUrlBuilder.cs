@@ -73,6 +73,10 @@ namespace GitLineHistory.Core.Remote
 
         public static string CommitUrl(string projectUrl, string sha) => $"{projectUrl}/-/commit/{sha}";
 
+        /// <summary>Files of a branch or tag.</summary>
+        public static string TreeUrl(string projectUrl, string refName) =>
+            $"{projectUrl}/-/tree/{string.Join("/", refName.Split('/').Select(Uri.EscapeDataString))}";
+
         /// <summary>File at a commit with lines highlighted: #L5 or #L5-9.</summary>
         public static string LineUrl(string projectUrl, string sha, string path, int start, int end)
         {

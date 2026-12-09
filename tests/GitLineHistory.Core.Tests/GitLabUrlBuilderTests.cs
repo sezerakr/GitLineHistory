@@ -56,4 +56,11 @@ public class GitLabUrlBuilderTests
             GitLabUrlBuilder.LineUrl(p, "abc", "src/Müşteri Raporu.cs", 10, 12));
         Assert.Equal(p + "/-/blob/abc/a.cs#L7", GitLabUrlBuilder.LineUrl(p, "abc", "a.cs", 7, 7));
     }
+
+    [Fact]
+    public void TreeUrl_escapes_each_segment_of_the_ref()
+    {
+        Assert.Equal("https://g.example.com/x/y/-/tree/feat/a%20b",
+            GitLabUrlBuilder.TreeUrl("https://g.example.com/x/y", "feat/a b"));
+    }
 }

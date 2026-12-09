@@ -16,6 +16,8 @@ namespace GitLineHistory.Core.History
         Renamed,
         Copied,
         TypeChanged,
+        /// <summary>Not tracked by git yet (working tree only).</summary>
+        Untracked,
     }
 
     /// <param name="Added">Lines added, or null for binary files.</param>
@@ -121,7 +123,7 @@ namespace GitLineHistory.Core.History
         }
 
         /// <summary>Maps new path to (added, deleted); binary files map to (null, null).</summary>
-        private static Dictionary<string, (int? Added, int? Deleted)> ParseNumstat(string z)
+        internal static Dictionary<string, (int? Added, int? Deleted)> ParseNumstat(string z)
         {
             var result = new Dictionary<string, (int?, int?)>(StringComparer.Ordinal);
             var parts = z.Split('\0');
