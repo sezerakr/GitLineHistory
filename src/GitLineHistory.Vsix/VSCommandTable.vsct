@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <Extern href="stdidcmd.h"/>
+  <Extern href="vsshlids.h"/>
+  <Include href="KnownImageIds.vsct"/>
+
+  <Commands package="guidGitLineHistoryPackage">
+    <Menus>
+      <Menu guid="guidGitLineHistoryCmdSet" id="GitLineHistoryMenu" priority="0x0700" type="Menu">
+        <Parent guid="guidGitLineHistoryCmdSet" id="EditorContextGroup" />
+        <Strings>
+          <ButtonText>Git Line History</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="guidGitLineHistoryCmdSet" id="EditorContextGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" priority="0x0100">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryMenu" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidGitLineHistoryPackage" value="{e0c5a316-1d00-47ce-8507-028ef7b161c9}" />
+    <GuidSymbol name="guidGitLineHistoryCmdSet" value="{e7c6546c-53b6-4c10-a25c-c5f03bc8dabe}">
+      <IDSymbol name="EditorContextGroup" value="0x1000" />
+      <IDSymbol name="GitLineHistoryMenu" value="0x1001" />
+      <IDSymbol name="GitLineHistoryGroup" value="0x1002" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>
