@@ -37,9 +37,22 @@ namespace GitLineHistory.Vsix.Editor
             _buffer = buffer;
             _document = document;
             _services = services;
-            buffer.Properties.TryGetProperty(RevisionTag.PropertyKey, out _revision);
+            if (!buffer.Properties.TryGetProperty(RevisionTag.PropertyKey, out _revision) &&
+                RevisionDocumentOpener.TryGetTag(document?.FilePath, out var tag))
+            {
+                _revision = tag;
+                buffer.Properties[RevisionTag.PropertyKey] = tag;
+            }
+            if (_revision != null) MakeReadOnly(buffer);
             _scheduler = new BlameScheduler(TimeSpan.FromMilliseconds(services.Settings.DebounceMs));
             _scheduler.Error += e => e.Log();
+        }
+
+        private static void MakeReadOnly(ITextBuffer buffer)
+        {
+            using var edit = buffer.CreateReadOnlyRegionEdit();
+            edit.CreateReadOnlyRegion(new Span(0, buffer.CurrentSnapshot.Length), SpanTrackingMode.EdgeInclusive, EdgeInsertionMode.Deny);
+            edit.Apply();
         }
 
         public static DocumentBlameTracker GetOrCreate(ITextBuffer buffer, ITextDocument? document, CoreServices services) =>

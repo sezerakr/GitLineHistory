@@ -15,6 +15,20 @@ namespace GitLineHistory.Vsix.Services
             _done = true;
             HoverCardActions.ShowCommitDetails = (repo, sha) =>
                 CommitDetailsWindow.ShowCommitAsync(repo.Root, sha).FileAndForget("GitLineHistory/ShowCommit");
+
+            HoverCardActions.BlameBeforeChange = (repo, commit, originalLine) =>
+            {
+                if (commit.PreviousSha == null || commit.PreviousPath == null)
+                {
+                    VS.StatusBar.ShowMessageAsync(RevisionDocumentOpener.NoEarlierVersionText).FireAndForget();
+                    return;
+                }
+                RevisionDocumentOpener.OpenAsync(repo, commit.PreviousSha, commit.PreviousPath, originalLine)
+                    .FileAndForget("GitLineHistory/BlameBefore");
+            };
+
+            HoverCardActions.BlameRevisionBefore = (repo, sha, path) =>
+                RevisionDocumentOpener.OpenAsync(repo, sha + "^", path, 1).FileAndForget("GitLineHistory/BlameBeforeRow");
         }
     }
 }
