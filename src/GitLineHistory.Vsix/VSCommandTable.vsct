@@ -12,6 +12,12 @@
           <ButtonText>Git Line History</ButtonText>
         </Strings>
       </Menu>
+      <Menu guid="guidGitLineHistoryCmdSet" id="ViewSubMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewMenuGroup" />
+        <Strings>
+          <ButtonText>Git Line History</ButtonText>
+        </Strings>
+      </Menu>
     </Menus>
 
     <Groups>
@@ -20,6 +26,15 @@
       </Group>
       <Group guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" priority="0x0100">
         <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryMenu" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" priority="0x0200">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryMenu" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="ViewMenuGroup" priority="0x0100">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_VIEW" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" priority="0x0100">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubMenu" />
       </Group>
     </Groups>
 
@@ -90,8 +105,122 @@
           <LocCanonicalName>.GitLineHistory.OpenLineInGitLab</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ShowVisualFileHistory" priority="0x0132" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <Icon guid="ImageCatalogGuid" id="LineChart" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Visual File History</ButtonText>
+          <CanonicalName>.GitLineHistory.ShowVisualFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ShowVisualFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ShowInCommitGraph" priority="0x0133" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <Icon guid="ImageCatalogGuid" id="GraphLeftToRight" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Line's Commit in Commit Graph</ButtonText>
+          <CanonicalName>.GitLineHistory.ShowInCommitGraph</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ShowInCommitGraph</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenInspect" priority="0x0200" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="Inspect" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Inspect</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenInspect</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenInspect</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenFileHistory" priority="0x0201" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>File History</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenLineHistory" priority="0x0202" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Line History</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenLineHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenLineHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenVisualFileHistory" priority="0x0203" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="LineChart" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Visual File History</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenVisualFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenVisualFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenCommitGraph" priority="0x0204" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="GraphLeftToRight" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Commit Graph</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenCommitGraph</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenCommitGraph</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenSearchCompare" priority="0x0205" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="Search" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Search &amp; Compare</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenSearchCompare</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenSearchCompare</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="OpenRepositories" priority="0x0206" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="GitRepository" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Repositories</ButtonText>
+          <CanonicalName>.GitLineHistory.OpenRepositories</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.OpenRepositories</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
+
+  <CommandPlacements>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenInspect" priority="0x0200">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenFileHistory" priority="0x0201">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenLineHistory" priority="0x0202">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenVisualFileHistory" priority="0x0203">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenCommitGraph" priority="0x0204">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenSearchCompare" priority="0x0205">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidGitLineHistoryCmdSet" id="OpenRepositories" priority="0x0206">
+      <Parent guid="guidGitLineHistoryCmdSet" id="EditorWindowsGroup" />
+    </CommandPlacement>
+  </CommandPlacements>
 
   <Symbols>
     <GuidSymbol name="guidGitLineHistoryPackage" value="{e0c5a316-1d00-47ce-8507-028ef7b161c9}" />
@@ -106,6 +235,19 @@
       <IDSymbol name="ShowFileHistory" value="0x0130" />
       <IDSymbol name="ShowLineHistory" value="0x0131" />
       <IDSymbol name="OpenLineInGitLab" value="0x0140" />
+      <IDSymbol name="EditorWindowsGroup" value="0x1003" />
+      <IDSymbol name="ViewMenuGroup" value="0x1010" />
+      <IDSymbol name="ViewSubMenu" value="0x1011" />
+      <IDSymbol name="ViewSubGroup" value="0x1012" />
+      <IDSymbol name="ShowVisualFileHistory" value="0x0132" />
+      <IDSymbol name="ShowInCommitGraph" value="0x0133" />
+      <IDSymbol name="OpenInspect" value="0x0200" />
+      <IDSymbol name="OpenFileHistory" value="0x0201" />
+      <IDSymbol name="OpenLineHistory" value="0x0202" />
+      <IDSymbol name="OpenVisualFileHistory" value="0x0203" />
+      <IDSymbol name="OpenCommitGraph" value="0x0204" />
+      <IDSymbol name="OpenSearchCompare" value="0x0205" />
+      <IDSymbol name="OpenRepositories" value="0x0206" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

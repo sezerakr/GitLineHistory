@@ -10,6 +10,8 @@ namespace GitLineHistory.Vsix.UI
         public static Action<RepoInfo, string>? ShowCommitDetails;
         public static Action<RepoInfo, CommitInfo, int>? BlameBeforeChange;
         public static Action<RepoInfo, CommitInfo, int>? OpenInGitLab;
+        public static Action<RepoInfo, CommitInfo>? OpenChanges;
+        public static Action<RepoInfo, string>? ShowInGraph;
 
         /// <summary>From a history row: open the file as it was before commit (sha), at path.</summary>
         public static Action<RepoInfo, string, string>? BlameRevisionBefore;

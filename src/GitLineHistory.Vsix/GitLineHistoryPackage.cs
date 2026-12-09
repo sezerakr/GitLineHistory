@@ -14,6 +14,11 @@ namespace GitLineHistory.Vsix
     [ProvideProfile(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true)]
     [ProvideToolWindow(typeof(UI.CommitDetailsWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.SolutionExplorer)]
     [ProvideToolWindow(typeof(UI.HistoryWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.OutputWindow)]
+    [ProvideToolWindow(typeof(UI.LineHistoryWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.OutputWindow)]
+    [ProvideToolWindow(typeof(UI.VisualHistoryWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.OutputWindow)]
+    [ProvideToolWindow(typeof(UI.SearchCompareWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.OutputWindow)]
+    [ProvideToolWindow(typeof(UI.RepositoriesWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.SolutionExplorer)]
+    [ProvideToolWindow(typeof(UI.GraphWindow.Pane), Style = VsDockStyle.MDI, MultiInstances = false)]
     [Guid(PackageGuids.GitLineHistoryString)]
     public sealed class GitLineHistoryPackage : ToolkitPackage
     {

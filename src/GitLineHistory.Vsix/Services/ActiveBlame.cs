@@ -17,6 +17,13 @@ namespace GitLineHistory.Vsix.Services
         {
             var docView = await VS.Documents.GetActiveDocumentViewAsync();
             if (docView?.TextView is not IWpfTextView view) return null;
+            return ForView(view);
+        }
+
+        /// <summary>The blame context at the caret of <paramref name="view"/> (UI thread).</summary>
+        public static ActiveBlameContext? ForView(IWpfTextView view)
+        {
+            if (view.IsClosed) return null;
             if (!view.Properties.TryGetProperty(typeof(DocumentBlameTracker), out DocumentBlameTracker tracker)) return null;
             var point = view.Caret.Position.Point.GetPoint(tracker.Buffer, PositionAffinity.Successor);
             if (point == null) return null;

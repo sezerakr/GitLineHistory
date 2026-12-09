@@ -29,7 +29,7 @@ namespace GitLineHistory.Vsix.Services
             var shortSha = Short(sha);
             var shortParent = parentSha == null ? "empty" : Short(parentSha);
             var fileName = Path.GetFileName(file.Path);
-            var folder = Path.Combine(shortSha, Guid.NewGuid().ToString("N").Substring(0, 8));
+            var folder = Path.Combine(SafeName(shortSha), Guid.NewGuid().ToString("N").Substring(0, 8));
             var leftFile = WriteTemp(Path.Combine(folder, "before"), fileName, left);
             var rightFile = WriteTemp(Path.Combine(folder, "after"), fileName, right);
 
@@ -60,6 +60,56 @@ namespace GitLineHistory.Vsix.Services
             return path;
         }
 
-        public static string Short(string sha) => sha.Length > 8 ? sha.Substring(0, 8) : sha;
+        /// <summary>Opens <paramref name="leftRev"/>'s version of the file against the file on disk (editable).</summary>
+        /// <param name="leftRev">A revision, or null to compare with an empty file.</param>
+        public static async Task OpenWorkingAsync(string repoRoot, ChangedFile file, string? leftRev)
+        {
+            var commits = CoreServices.Instance.Commits;
+            if (commits == null) return;
+
+            await TaskScheduler.Default;
+            var left = leftRev == null || file.Kind == ChangeKind.Added || file.Kind == ChangeKind.Untracked
+                ? ""
+                : await commits.GetFileAtAsync(repoRoot, leftRev, file.OldPath ?? file.Path, default) ?? "";
+            var label = leftRev == null ? "empty" : Short(leftRev);
+            var fileName = Path.GetFileName(file.Path);
+            var folder = Path.Combine("working", Guid.NewGuid().ToString("N").Substring(0, 8));
+            var leftFile = WriteTemp(Path.Combine(folder, "before"), fileName, left);
+            var diskPath = Path.Combine(repoRoot, file.Path.Replace('/', Path.DirectorySeparatorChar));
+            var rightIsTemp = file.Kind == ChangeKind.Deleted || !File.Exists(diskPath);
+            var rightFile = rightIsTemp ? WriteTemp(Path.Combine(folder, "after"), fileName, "") : diskPath;
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var diff = await VS.GetRequiredServiceAsync<SVsDifferenceService, IVsDifferenceService>();
+            var flags = __VSDIFFSERVICEOPTIONS.VSDIFFOPT_LeftFileIsTemporary;
+            if (rightIsTemp) flags |= __VSDIFFSERVICEOPTIONS.VSDIFFOPT_RightFileIsTemporary;
+            diff.OpenComparisonWindow2(
+                leftFile,
+                rightFile,
+                $"{fileName} ({label} → working tree)",
+                $"{file.Path}: {label} → working tree",
+                $"{file.OldPath ?? file.Path} @ {label}",
+                $"{file.Path} (working tree)",
+                file.Path,
+                null,
+                (uint)flags);
+        }
+
+        /// <summary>First 8 characters of a full SHA; branch and tag names are kept whole.</summary>
+        public static string Short(string rev) =>
+            rev.Length == 40 && IsHex(rev) ? rev.Substring(0, 8) : rev;
+
+        private static bool IsHex(string s)
+        {
+            foreach (var c in s)
+                if (!Uri.IsHexDigit(c)) return false;
+            return true;
+        }
+
+        private static string SafeName(string s)
+        {
+            foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+            return s;
+        }
     }
 }

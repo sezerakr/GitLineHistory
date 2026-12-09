@@ -2,7 +2,12 @@ using System;
 using System.ComponentModel.Composition;
 using Community.VisualStudio.Toolkit;
 using GitLineHistory.Core.Blame;
+using GitLineHistory.Core.Compare;
 using GitLineHistory.Core.Git;
+using GitLineHistory.Core.Graph;
+using GitLineHistory.Core.Repository;
+using GitLineHistory.Core.Search;
+using GitLineHistory.Core.WorkingTree;
 using GitLineHistory.Core.History;
 using GitLineHistory.Core.Remote;
 using GitLineHistory.Core.Settings;
@@ -45,6 +50,15 @@ namespace GitLineHistory.Vsix.Services
         public CommitDetailsService? Commits { get; private set; }
         public HistoryService? History { get; private set; }
         public PushCheck? Push { get; private set; }
+        public GraphService? Graph { get; private set; }
+        public RefsService? Refs { get; private set; }
+        public SearchService? Search { get; private set; }
+        public CompareService? Compare { get; private set; }
+        public StatusService? Status { get; private set; }
+        public VisualHistoryService? VisualHistory { get; private set; }
+
+        /// <summary>Timeout for commands that walk a lot of history (graph pages, search, compare).</summary>
+        private static readonly TimeSpan SlowTimeout = TimeSpan.FromSeconds(60);
 
         public bool IsAvailable => Runner != null;
 
@@ -60,6 +74,12 @@ namespace GitLineHistory.Vsix.Services
                 Commits = null;
                 History = null;
                 Push = null;
+                Graph = null;
+                Refs = null;
+                Search = null;
+                Compare = null;
+                Status = null;
+                VisualHistory = null;
                 WarnMissingGitOnce();
                 return;
             }
@@ -69,6 +89,13 @@ namespace GitLineHistory.Vsix.Services
             Commits = new CommitDetailsService(Runner);
             History = new HistoryService(Runner);
             Push = new PushCheck(Runner);
+            var slow = new GitRunner(exe, SlowTimeout);
+            Graph = new GraphService(slow);
+            Refs = new RefsService(Runner);
+            Search = new SearchService(slow);
+            Compare = new CompareService(slow);
+            Status = new StatusService(Runner);
+            VisualHistory = new VisualHistoryService(slow, new HistoryService(slow));
         }
 
         private void WarnMissingGitOnce()

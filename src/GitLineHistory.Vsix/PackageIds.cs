@@ -33,5 +33,18 @@ namespace GitLineHistory.Vsix
         public const int ShowFileHistory = 0x0130;
         public const int ShowLineHistory = 0x0131;
         public const int OpenLineInGitLab = 0x0140;
+        public const int EditorWindowsGroup = 0x1003;
+        public const int ViewMenuGroup = 0x1010;
+        public const int ViewSubMenu = 0x1011;
+        public const int ViewSubGroup = 0x1012;
+        public const int ShowVisualFileHistory = 0x0132;
+        public const int ShowInCommitGraph = 0x0133;
+        public const int OpenInspect = 0x0200;
+        public const int OpenFileHistory = 0x0201;
+        public const int OpenLineHistory = 0x0202;
+        public const int OpenVisualFileHistory = 0x0203;
+        public const int OpenCommitGraph = 0x0204;
+        public const int OpenSearchCompare = 0x0205;
+        public const int OpenRepositories = 0x0206;
     }
 }

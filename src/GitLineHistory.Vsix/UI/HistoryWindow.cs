@@ -1,54 +1,49 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using Community.VisualStudio.Toolkit;
-using GitLineHistory.Core.Formatting;
 using GitLineHistory.Core.Git;
 using GitLineHistory.Core.History;
 using GitLineHistory.Vsix.Services;
 using Microsoft.VisualStudio.Imaging;
-using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Threading;
 
 namespace GitLineHistory.Vsix.UI
 {
+    /// <summary>Commits of the active file (following renames); follows the editor unless pinned.</summary>
     public sealed class HistoryWindow : BaseToolWindow<HistoryWindow>
     {
         public const string PaneGuid = "f83521a1-d26e-4952-9fd7-80335492c887";
 
-        internal static HistoryControl? Control { get; private set; }
+        internal static FollowHistoryControl? Control { get; private set; }
+        private static bool _pendingRefresh;
 
-        /// <summary>Request made before the (async) window content existed; consumed by <see cref="CreateAsync"/>.</summary>
-        private static (RepoInfo Repo, string Title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> Load)? _pending;
-
-        public override string GetTitle(int toolWindowId) => "Git Line History";
+        public override string GetTitle(int toolWindowId) => "Git File History";
 
         public override Type PaneType => typeof(Pane);
 
         public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
-            Control = new HistoryControl();
-            if (_pending is { } p)
-            {
-                _pending = null;
-                Control.Load(p.Repo, p.Title, p.Load);
-            }
+            Control = new FollowHistoryControl(lineMode: false);
+            if (_pendingRefresh) Control.Refresh(unpin: true);
+            _pendingRefresh = false;
             return Task.FromResult<FrameworkElement>(Control);
         }
 
-        /// <summary>Shows the window and loads entries produced by <paramref name="load"/>.</summary>
-        internal static async Task ShowAsync(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
+        /// <summary>Shows the window for the active document.</summary>
+        internal static async Task ShowForActiveAsync()
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            if (Control != null) Control.Load(repo, title, load);
-            else _pending = (repo, title, load);
+            if (Control != null) Control.Refresh(unpin: true);
+            else _pendingRefresh = true;
             await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
         }
 
@@ -59,125 +54,168 @@ namespace GitLineHistory.Vsix.UI
         }
     }
 
-    internal sealed class HistoryRow
+    /// <summary>Commits that changed the caret line or selected lines; follows the editor unless pinned.</summary>
+    public sealed class LineHistoryWindow : BaseToolWindow<LineHistoryWindow>
     {
-        public HistoryRow(HistoryEntry e, DateTimeOffset now)
+        public const string PaneGuid = "4b3f6f0e-2a8c-4d77-9a0e-6c1f3e2b9d41";
+
+        internal static FollowHistoryControl? Control { get; private set; }
+        private static bool _pendingRefresh;
+
+        public override string GetTitle(int toolWindowId) => "Git Line History";
+
+        public override Type PaneType => typeof(Pane);
+
+        public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
-            Entry = e;
-            ShortSha = DiffOpener.Short(e.Sha);
-            Date = RelativeDate.Format(e.AuthorTime, now);
-            DateTooltip = BlameText.Absolute(e.AuthorTime);
+            Control = new FollowHistoryControl(lineMode: true);
+            if (_pendingRefresh) Control.Refresh(unpin: true);
+            _pendingRefresh = false;
+            return Task.FromResult<FrameworkElement>(Control);
         }
 
-        public HistoryEntry Entry { get; }
-        public string ShortSha { get; }
-        public string Subject => Entry.Subject;
-        public string Author => Entry.AuthorName;
-        public string Date { get; }
-        public string DateTooltip { get; }
+        internal static async Task ShowForActiveAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (Control != null) Control.Refresh(unpin: true);
+            else _pendingRefresh = true;
+            await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
+        }
+
+        [Guid(PaneGuid)]
+        internal sealed class Pane : ToolWindowPane
+        {
+            public Pane() => BitmapImageMoniker = KnownMonikers.History;
+        }
     }
 
-    /// <summary>List of commits for a file or a range of lines; selecting one shows its details.</summary>
-    internal sealed class HistoryControl : UserControl
+    /// <summary>File or line history of the editor's caret position, reloaded as it moves.</summary>
+    internal sealed class FollowHistoryControl : UserControl
     {
-        private readonly TextBlock _title = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly ListView _list = new ListView { BorderThickness = new Thickness(0) };
-        private readonly MenuItem _openDiff = new MenuItem { Header = "Open diff of this file" };
-        private readonly MenuItem _blameBefore = new MenuItem { Header = "Blame before this change" };
-        private readonly MenuItem _copySha = new MenuItem { Header = "Copy SHA" };
-        private RepoInfo? _repo;
-        private int _loadVersion;
+        public const string LinesNotCommittedText = "These lines aren't committed yet";
 
-        public HistoryControl()
+        private readonly bool _lineMode;
+        private readonly ToggleButton _follow;
+        private readonly ToggleButton _pin;
+        private readonly TextBox _filter = Ui.SearchBox("Filter by subject, author or SHA", 180);
+        private readonly TextBlock _title = Ui.Text("", bold: true, bottom: 6);
+        private readonly CommitList _list = new CommitList();
+        private readonly DispatcherTimer _lineDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+        private string? _key;
+        private CancellationTokenSource? _cts;
+
+        public FollowHistoryControl(bool lineMode)
         {
-            Themes.SetUseVsTheme(this, true);
-            _list.SetResourceReference(BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
-            _list.SetResourceReference(ForegroundProperty, EnvironmentColors.ToolWindowTextBrushKey);
-
-            var grid = new GridView();
-            grid.Columns.Add(Column("Commit", nameof(HistoryRow.ShortSha), 80));
-            grid.Columns.Add(Column("Subject", nameof(HistoryRow.Subject), 360));
-            grid.Columns.Add(Column("Author", nameof(HistoryRow.Author), 140));
-            grid.Columns.Add(Column("Date", nameof(HistoryRow.Date), 110));
-            _list.View = grid;
-            _list.SelectionMode = SelectionMode.Single;
-            _list.SelectionChanged += (_, _) => ShowSelectedCommit();
-
-            _openDiff.Click += (_, _) => OpenSelectedDiff();
-            _blameBefore.Click += (_, _) =>
-            {
-                if (_repo != null && Selected is { } row)
-                    HoverCardActions.BlameRevisionBefore?.Invoke(_repo, row.Entry.Sha, row.Entry.PathAtCommit);
-            };
-            _copySha.Click += (_, _) => { if (Selected is { } row) ClipboardHelper.TrySetText(row.Entry.Sha); };
-            var menu = new ContextMenu();
-            menu.Items.Add(_openDiff);
-            menu.Items.Add(_blameBefore);
-            menu.Items.Add(_copySha);
-            menu.Opened += (_, _) => _blameBefore.Visibility = HoverCardActions.BlameRevisionBefore != null ? Visibility.Visible : Visibility.Collapsed;
-            _list.ContextMenu = menu;
+            _lineMode = lineMode;
+            Ui.ThemeRoot(this);
+            _follow = Ui.Toggle("Follow editor", true, on => { if (on) Refresh(); }, lineMode ? "Show the history of the caret line or selection as it changes" : "Show the history of the active file");
+            _pin = Ui.Toggle("Pin", false, on => { if (!on) Refresh(); }, "Keep showing this history");
+            _filter.TextChanged += (_, _) => _list.SetFilter(_filter.Text);
 
             var dock = new DockPanel { Margin = new Thickness(8) };
+            var toolbar = Ui.Toolbar(_follow, _pin, Ui.Button("Refresh", () => Refresh(force: true)), Ui.Text("Filter:", muted: true), _filter);
+            ((FrameworkElement)toolbar.Children[3]).Margin = new Thickness(6, 0, 4, 0);
+            DockPanel.SetDock(toolbar, Dock.Top);
             DockPanel.SetDock(_title, Dock.Top);
+            dock.Children.Add(toolbar);
             dock.Children.Add(_title);
             dock.Children.Add(_list);
             Content = dock;
-            _title.Text = "Use Git Line History → Show File History or Show Line History in the editor.";
-        }
+            _title.Text = lineMode
+                ? "Move the caret or select lines in a file under git."
+                : "Open a file under git to see its history.";
 
-        private HistoryRow? Selected => _list.SelectedItem as HistoryRow;
-
-        public void Load(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
-        {
-            var version = ++_loadVersion;
-            _repo = repo;
-            _title.Text = $"{title} — loading…";
-            _list.ItemsSource = null;
-            LoadAsync(title, load, version).FileAndForget("GitLineHistory/History");
-        }
-
-        private async Task LoadAsync(string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load, int version)
-        {
-            await TaskScheduler.Default;
-            IReadOnlyList<HistoryEntry> entries;
-            try { entries = await load(default); }
-            catch (Exception e)
+            _lineDelay.Tick += (_, _) =>
             {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                if (version == _loadVersion) _title.Text = $"{title} — {e.Message}";
+                _lineDelay.Stop();
+                Refresh();
+            };
+            EditorActivity.Changed += (_, _) =>
+            {
+                if (!IsVisible || _follow.IsChecked != true || _pin.IsChecked == true) return;
+                if (_lineMode)
+                {
+                    _lineDelay.Stop();
+                    _lineDelay.Start();
+                }
+                else
+                {
+                    Refresh();
+                }
+            };
+            IsVisibleChanged += (_, _) => { if (IsVisible && _pin.IsChecked != true) Refresh(); };
+        }
+
+        /// <summary>Reloads for the editor's current file or lines; skips the reload when nothing changed.</summary>
+        public void Refresh(bool force = false, bool unpin = false)
+        {
+            if (unpin)
+            {
+                _pin.IsChecked = false;
+                force = true;
+            }
+            if (EditorActivity.LastView is not { } view || ActiveBlame.ForView(view) is not { } ctx) return;
+            var repo = ctx.Tracker.Repo;
+            var history = CoreServices.Instance.History;
+            var commits = CoreServices.Instance.Commits;
+            if (repo == null || history == null || commits == null)
+            {
+                if (force) _title.Text = "This file isn't in a git repository.";
                 return;
             }
+
+            var fileName = Path.GetFileName(repo.RelativePath);
+            if (!_lineMode)
+            {
+                var key = repo.Root + "|" + repo.RelativePath;
+                if (!force && key == _key) return;
+                _key = key;
+                Load(repo, fileName, ct => history.FileHistoryAsync(repo, ct));
+                return;
+            }
+
+            var (start, end) = ActiveBlame.SelectedLines(ctx);
+            var snapshot = ctx.DocLine.Snapshot;
+            var lineKey = $"{repo.Root}|{repo.RelativePath}|{start}|{end}|{snapshot.Version.VersionNumber}";
+            if (!force && lineKey == _key) return;
+            _key = lineKey;
+            var bufferText = snapshot.GetText();
+            var label = start == end ? $"line {start}" : $"lines {start}–{end}";
+            Load(repo, $"{fileName} — {label}", async ct =>
+            {
+                var headText = await commits.GetFileAtAsync(repo.Root, "HEAD", repo.RelativePath, ct);
+                var mapped = headText == null ? null : LineMapper.MapToHead(headText, bufferText, start, end);
+                if (mapped == null) throw new InvalidOperationException(LinesNotCommittedText);
+                return await history.LineHistoryAsync(repo, mapped.Value.Start, mapped.Value.End, ct);
+            });
+        }
+
+        private void Load(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
+        {
+            _cts?.Cancel();
+            var cts = _cts = new CancellationTokenSource();
+            _title.Text = $"{title} — loading…";
+            LoadAsync(repo, title, load, cts.Token).FileAndForget("GitLineHistory/FollowHistory");
+        }
+
+        private async Task LoadAsync(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load, CancellationToken ct)
+        {
+            await TaskScheduler.Default;
+            IReadOnlyList<HistoryEntry>? entries = null;
+            string? error = null;
+            try { entries = await load(ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e) { error = e.Message; }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            if (version != _loadVersion) return;
-            var now = DateTimeOffset.Now;
-            _list.ItemsSource = entries.Select(e => new HistoryRow(e, now)).ToList();
+            if (ct.IsCancellationRequested) return;
+            if (entries == null)
+            {
+                _list.Clear();
+                _title.Text = $"{title} — {error}";
+                return;
+            }
+            _list.SetEntries(repo.Root, entries);
             _title.Text = $"{title} — {entries.Count} commit{(entries.Count == 1 ? "" : "s")}";
         }
-
-        private void ShowSelectedCommit()
-        {
-            if (_repo != null && Selected is { } row)
-                CommitDetailsWindow.ShowCommitAsync(_repo.Root, row.Entry.Sha, activate: false).FileAndForget("GitLineHistory/HistoryShowCommit");
-        }
-
-        private void OpenSelectedDiff()
-        {
-            if (_repo == null || Selected is not { } row) return;
-            OpenDiffAsync(_repo.Root, row.Entry).FileAndForget("GitLineHistory/HistoryDiff");
-        }
-
-        private static async Task OpenDiffAsync(string root, HistoryEntry entry)
-        {
-            var commits = CoreServices.Instance.Commits;
-            if (commits == null) return;
-            await TaskScheduler.Default;
-            var details = await commits.GetAsync(root, entry.Sha, default);
-            var file = details.Files.FirstOrDefault(f => f.Path == entry.PathAtCommit)
-                       ?? new ChangedFile(ChangeKind.Modified, entry.PathAtCommit, null, null, null);
-            await DiffOpener.OpenAsync(root, file, details.Sha, details.Parents.Count > 0 ? details.Parents[0] : null);
-        }
-
-        private static GridViewColumn Column(string header, string property, double width) =>
-            new GridViewColumn { Header = header, DisplayMemberBinding = new Binding(property), Width = width };
     }
 }

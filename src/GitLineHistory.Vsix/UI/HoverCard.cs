@@ -60,13 +60,17 @@ namespace GitLineHistory.Vsix.UI
             shaRow.Children.Add(Link("Copy SHA", () => ClipboardHelper.TrySetText(commit.Sha), new Thickness(8, 0, 0, 0)));
             stack.Children.Add(shaRow);
 
-            var links = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var links = new WrapPanel { Margin = new Thickness(0, 6, 0, 0), MaxWidth = 540 };
             if (HoverCardActions.ShowCommitDetails is { } details)
-                links.Children.Add(Link("Show commit details", () => details(repo, commit.Sha)));
+                links.Children.Add(Link("Show in Inspect", () => details(repo, commit.Sha)));
+            if (HoverCardActions.OpenChanges is { } changes)
+                links.Children.Add(Link("Open changes", () => changes(repo, commit)));
             if (HoverCardActions.BlameBeforeChange is { } before)
                 links.Children.Add(Link("Blame before this change", () => before(repo, commit, originalLine)));
             if (HoverCardActions.OpenInGitLab is { } gitlab)
                 links.Children.Add(Link("Open in GitLab", () => gitlab(repo, commit, originalLine)));
+            if (HoverCardActions.ShowInGraph is { } graph)
+                links.Children.Add(Link("Show in Commit Graph", () => graph(repo, commit.Sha)));
             if (links.Children.Count > 0) stack.Children.Add(links);
         }
 

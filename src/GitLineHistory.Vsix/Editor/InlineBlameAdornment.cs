@@ -53,6 +53,7 @@ namespace GitLineHistory.Vsix.Editor
                 tracker.AttachView();
                 view.Closed += (_, _) => tracker.DetachView();
                 view.GotAggregateFocus += (_, _) => tracker.OnViewFocused();
+                if (view is IWpfTextView wpf) EditorActivity.Attach(wpf, tracker);
                 return tracker;
             });
         }
