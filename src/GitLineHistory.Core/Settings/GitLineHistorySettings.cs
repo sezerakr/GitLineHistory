@@ -11,7 +11,7 @@ namespace GitLineHistory.Core.Settings
     public sealed class GitLineHistorySettings
     {
         public bool InlineBlameEnabled { get; set; } = true;
-        public bool MarginEnabled { get; set; } = true;
+        public bool MarginEnabled { get; set; } = false;
         public DateFormat DateFormat { get; set; } = DateFormat.Relative;
         public bool HeatBarEnabled { get; set; } = true;
         public string RemoteName { get; set; } = "origin";

@@ -15,7 +15,7 @@ public class SmokeTests
     {
         var s = new GitLineHistorySettings();
         Assert.True(s.InlineBlameEnabled);
-        Assert.True(s.MarginEnabled);
+        Assert.False(s.MarginEnabled); // GitLens-style: inline only by default
         Assert.Equal(DateFormat.Relative, s.DateFormat);
         Assert.True(s.HeatBarEnabled);
         Assert.Equal("origin", s.RemoteName);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986" Version="0.1.0" Language="en-US" Publisher="GitLineHistory" />
+    <Identity Id="GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986" Version="0.1.1" Language="en-US" Publisher="GitLineHistory" />
     <DisplayName>Git Line History</DisplayName>
     <Description xml:space="preserve">GitLab-style line-by-line blame, commit details, file and line history inside Visual Studio.</Description>
     <Icon>Resources\icon.png</Icon>

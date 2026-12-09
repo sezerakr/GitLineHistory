@@ -21,9 +21,9 @@ namespace GitLineHistory.Vsix.Options
 
         [Category("Blame")]
         [DisplayName("Show blame margin")]
-        [Description("Show author and date for each block of lines in a margin beside the line numbers.")]
-        [DefaultValue(true)]
-        public bool MarginEnabled { get; set; } = true;
+        [Description("Show author and date for each block of lines in a margin beside the line numbers. Off by default; inline blame is the main view.")]
+        [DefaultValue(false)]
+        public bool MarginEnabled { get; set; } = false;
 
         [Category("Blame")]
         [DisplayName("Date format")]

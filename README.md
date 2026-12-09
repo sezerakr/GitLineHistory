@@ -7,7 +7,7 @@ GitLab-style line-by-line blame and history inside Visual Studio 2026 (also inst
 | Feature | How to use it |
 |---|---|
 | Inline blame | Dimmed `Author, 3 days ago • Subject` at the end of the caret line. |
-| Blame margin | Column beside the line numbers: one label per block of lines from the same commit, with an age colour bar (newer = brighter). Click a block to open its commit. |
+| Blame margin | Off by default (turn on with **Toggle Blame Margin**). Column beside the line numbers: one label per block of lines from the same commit, with an age colour bar (newer = brighter). Click a block to open its commit. |
 | Hover card | Hover the margin or the inline text: full message, author and email, date, SHA with **Copy SHA**, and links. |
 | Commit details | Window with the commit header, message and changed files; double-click a file for Visual Studio's diff. |
 | File history | All commits that touched the file, following renames. |
@@ -34,7 +34,7 @@ Tools → Options → Git Line History → General.
 | Setting | Default |
 |---|---|
 | Show inline blame | on |
-| Show blame margin | on |
+| Show blame margin | off |
 | Date format | Relative |
 | Show age colour bar | on |
 | Maximum file size (bytes) | 1048576 |
