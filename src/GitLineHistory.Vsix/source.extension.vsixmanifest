@@ -4,6 +4,8 @@
     <Identity Id="GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986" Version="0.1.0" Language="en-US" Publisher="GitLineHistory" />
     <DisplayName>Git Line History</DisplayName>
     <Description xml:space="preserve">GitLab-style line-by-line blame, commit details, file and line history inside Visual Studio.</Description>
+    <Icon>Resources\icon.png</Icon>
+    <PreviewImage>Resources\icon.png</PreviewImage>
     <Tags>git;blame;history;gitlab</Tags>
   </Metadata>
   <Installation>
