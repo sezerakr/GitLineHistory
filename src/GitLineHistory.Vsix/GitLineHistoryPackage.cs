@@ -10,6 +10,8 @@ namespace GitLineHistory.Vsix
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
     [InstalledProductRegistration(Vsix.Name, Vsix.Description, Vsix.Version)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
+    [ProvideOptionPage(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true, SupportsProfiles = true)]
+    [ProvideProfile(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true)]
     [Guid(PackageGuids.GitLineHistoryString)]
     public sealed class GitLineHistoryPackage : ToolkitPackage
     {

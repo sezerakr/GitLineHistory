@@ -26,5 +26,6 @@ namespace GitLineHistory.Vsix
         public const int EditorContextGroup = 0x1000;
         public const int GitLineHistoryMenu = 0x1001;
         public const int GitLineHistoryGroup = 0x1002;
+        public const int ToggleInlineBlame = 0x0100;
     }
 }

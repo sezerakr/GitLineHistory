@@ -24,6 +24,15 @@
     </Groups>
 
     <Buttons>
+      <Button guid="guidGitLineHistoryCmdSet" id="ToggleInlineBlame" priority="0x0100" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Toggle Inline Blame</ButtonText>
+          <CanonicalName>.GitLineHistory.ToggleInlineBlame</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ToggleInlineBlame</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -33,6 +42,7 @@
       <IDSymbol name="EditorContextGroup" value="0x1000" />
       <IDSymbol name="GitLineHistoryMenu" value="0x1001" />
       <IDSymbol name="GitLineHistoryGroup" value="0x1002" />
+      <IDSymbol name="ToggleInlineBlame" value="0x0100" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>
