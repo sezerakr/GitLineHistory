@@ -1,0 +1,30 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 2
+author Alice Example
+author-mail <alice@example.com>
+author-time 1700000000
+author-tz +0300
+committer Alice Example
+committer-mail <alice@example.com>
+committer-time 1700000100
+committer-tz +0300
+summary First commit
+previous cccccccccccccccccccccccccccccccccccccccc old/name.cs
+filename src/name.cs
+	line one
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2 2
+	line two
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3 3 1
+author Bob Example
+author-mail <bob@example.com>
+author-time 1700001000
+author-tz -0130
+committer Bob Example
+committer-mail <bob@example.com>
+committer-time 1700001000
+committer-tz -0130
+summary Second
+boundary
+filename src/name.cs
+	line three
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 4 4 1
+	line four
