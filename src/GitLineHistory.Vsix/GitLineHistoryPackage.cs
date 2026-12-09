@@ -12,11 +12,13 @@ namespace GitLineHistory.Vsix
     [ProvideMenuResource("Menus.ctmenu", 1)]
     [ProvideOptionPage(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true, SupportsProfiles = true)]
     [ProvideProfile(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true)]
+    [ProvideToolWindow(typeof(UI.CommitDetailsWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.SolutionExplorer)]
     [Guid(PackageGuids.GitLineHistoryString)]
     public sealed class GitLineHistoryPackage : ToolkitPackage
     {
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
+            this.RegisterToolWindows();
             await this.RegisterCommandsAsync();
         }
     }

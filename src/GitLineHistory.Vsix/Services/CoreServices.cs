@@ -22,6 +22,7 @@ namespace GitLineHistory.Vsix.Services
         public CoreServices()
         {
             _instance ??= this;
+            FeatureRegistry.RegisterAll();
             Reload();
             GeneralOptions.Saved += _ =>
             {

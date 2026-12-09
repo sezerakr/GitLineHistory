@@ -50,6 +50,16 @@
           <LocCanonicalName>.GitLineHistory.CopyCommitSha</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ShowCommitDetails" priority="0x0120" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <Icon guid="ImageCatalogGuid" id="Commit" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Commit Details for Line</ButtonText>
+          <CanonicalName>.GitLineHistory.ShowCommitDetails</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ShowCommitDetails</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -62,6 +72,7 @@
       <IDSymbol name="ToggleInlineBlame" value="0x0100" />
       <IDSymbol name="ToggleBlameMargin" value="0x0101" />
       <IDSymbol name="CopyCommitSha" value="0x0110" />
+      <IDSymbol name="ShowCommitDetails" value="0x0120" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>
