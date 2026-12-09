@@ -42,6 +42,7 @@ namespace GitLineHistory.Vsix.Services
         public RepoLocator? Repos { get; private set; }
         public BlameService? Blame { get; private set; }
         public CommitDetailsService? Commits { get; private set; }
+        public HistoryService? History { get; private set; }
 
         public bool IsAvailable => Runner != null;
 
@@ -55,6 +56,7 @@ namespace GitLineHistory.Vsix.Services
                 Repos = null;
                 Blame = null;
                 Commits = null;
+                History = null;
                 WarnMissingGitOnce();
                 return;
             }
@@ -62,6 +64,7 @@ namespace GitLineHistory.Vsix.Services
             Repos = new RepoLocator(Runner);
             Blame = new BlameService(Runner);
             Commits = new CommitDetailsService(Runner);
+            History = new HistoryService(Runner);
         }
 
         private void WarnMissingGitOnce()

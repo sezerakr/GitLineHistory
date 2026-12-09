@@ -60,6 +60,26 @@
           <LocCanonicalName>.GitLineHistory.ShowCommitDetails</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ShowFileHistory" priority="0x0130" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show File History</ButtonText>
+          <CanonicalName>.GitLineHistory.ShowFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ShowFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="ShowLineHistory" priority="0x0131" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="GitLineHistoryGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Show Line History</ButtonText>
+          <CanonicalName>.GitLineHistory.ShowLineHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.ShowLineHistory</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -73,6 +93,8 @@
       <IDSymbol name="ToggleBlameMargin" value="0x0101" />
       <IDSymbol name="CopyCommitSha" value="0x0110" />
       <IDSymbol name="ShowCommitDetails" value="0x0120" />
+      <IDSymbol name="ShowFileHistory" value="0x0130" />
+      <IDSymbol name="ShowLineHistory" value="0x0131" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

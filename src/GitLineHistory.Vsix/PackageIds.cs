@@ -30,5 +30,7 @@ namespace GitLineHistory.Vsix
         public const int ToggleBlameMargin = 0x0101;
         public const int CopyCommitSha = 0x0110;
         public const int ShowCommitDetails = 0x0120;
+        public const int ShowFileHistory = 0x0130;
+        public const int ShowLineHistory = 0x0131;
     }
 }
