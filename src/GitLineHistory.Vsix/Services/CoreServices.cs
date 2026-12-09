@@ -3,6 +3,7 @@ using System.ComponentModel.Composition;
 using Community.VisualStudio.Toolkit;
 using GitLineHistory.Core.Blame;
 using GitLineHistory.Core.Git;
+using GitLineHistory.Core.History;
 using GitLineHistory.Core.Settings;
 using GitLineHistory.Vsix.Options;
 using Microsoft.VisualStudio.Imaging;
@@ -39,6 +40,7 @@ namespace GitLineHistory.Vsix.Services
         public IGitRunner? Runner { get; private set; }
         public RepoLocator? Repos { get; private set; }
         public BlameService? Blame { get; private set; }
+        public CommitDetailsService? Commits { get; private set; }
 
         public bool IsAvailable => Runner != null;
 
@@ -51,12 +53,14 @@ namespace GitLineHistory.Vsix.Services
                 Runner = null;
                 Repos = null;
                 Blame = null;
+                Commits = null;
                 WarnMissingGitOnce();
                 return;
             }
             Runner = new GitRunner(exe);
             Repos = new RepoLocator(Runner);
             Blame = new BlameService(Runner);
+            Commits = new CommitDetailsService(Runner);
         }
 
         private void WarnMissingGitOnce()

@@ -10,6 +10,7 @@ using System.Windows.Shapes;
 using GitLineHistory.Core.Blame;
 using GitLineHistory.Core.Formatting;
 using GitLineHistory.Vsix.Services;
+using GitLineHistory.Vsix.UI;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
@@ -36,7 +37,25 @@ namespace GitLineHistory.Vsix.Editor
         {
             var view = wpfTextViewHost.TextView;
             var tracker = TrackerFactory.ForView(view, Services, DocumentFactory);
-            return new BlameMargin(view, tracker, Services, FormatMapService.GetEditorFormatMap(view));
+            var margin = new BlameMargin(view, tracker, Services, FormatMapService.GetEditorFormatMap(view));
+            var popup = new HoverCardPopup();
+
+            margin.BlockHovered += (block, blameLine, position) =>
+            {
+                var repo = tracker.Repo;
+                if (repo == null || blameLine < 1 || blameLine > tracker.Result.Lines.Count) return;
+                var line = tracker.Result.Lines[blameLine - 1];
+                popup.Hover((block.StartLine, block.Commit.Sha), margin, new Point(margin.ActualWidth + 4, position.Y + 12),
+                    () => new HoverCard(line.Commit, repo, line.OriginalLine));
+            };
+            margin.BlockHoverEnded += (_, _) => popup.HoverEnded();
+            margin.BlockClicked += (block, _) =>
+            {
+                if (tracker.Repo != null && !block.Commit.IsUncommitted)
+                    HoverCardActions.ShowCommitDetails?.Invoke(tracker.Repo, block.Commit.Sha);
+            };
+            view.Closed += (_, _) => popup.Close();
+            return margin;
         }
     }
 

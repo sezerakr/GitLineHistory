@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using GitLineHistory.Core.Formatting;
 using GitLineHistory.Vsix.Services;
+using GitLineHistory.Vsix.UI;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Classification;
 using Microsoft.VisualStudio.Text.Editor;
@@ -65,6 +66,7 @@ namespace GitLineHistory.Vsix.Editor
         private readonly CoreServices _services;
         private readonly IEditorFormatMap _formatMap;
         private readonly IAdornmentLayer _layer;
+        private readonly HoverCardPopup _popup = new HoverCardPopup();
 
         public InlineBlameAdornment(IWpfTextView view, DocumentBlameTracker tracker, CoreServices services, IEditorFormatMap formatMap)
         {
@@ -97,6 +99,7 @@ namespace GitLineHistory.Vsix.Editor
             _tracker.BlameChanged -= OnBlameChanged;
             _services.SettingsChanged -= OnBlameChanged;
             _formatMap.FormatMappingChanged -= OnFormatChanged;
+            _popup.Close();
         }
 
         private void Update()
@@ -107,8 +110,10 @@ namespace GitLineHistory.Vsix.Editor
 
             var docPoint = _view.Caret.Position.Point.GetPoint(_tracker.Buffer, PositionAffinity.Successor);
             if (docPoint == null) return;
-            var commit = _tracker.GetCommitForLine(docPoint.Value.GetContainingLine());
-            if (commit == null) return;
+            var blameLine = _tracker.GetBlameLine(docPoint.Value.GetContainingLine());
+            var repo = _tracker.Repo;
+            if (blameLine == null || repo == null) return;
+            var commit = blameLine.Commit;
 
             var viewLine = _view.Caret.ContainingTextViewLine;
             if (viewLine == null || viewLine.VisibilityState == VisibilityState.Unattached) return;
@@ -121,13 +126,17 @@ namespace GitLineHistory.Vsix.Editor
                 Foreground = DimBrush(),
                 FontFamily = _view.FormattedLineSource?.DefaultTextProperties.Typeface.FontFamily ?? new FontFamily("Consolas"),
                 FontSize = _view.FormattedLineSource?.DefaultTextProperties.FontRenderingEmSize ?? 12,
-                IsHitTestVisible = false,
+                Cursor = System.Windows.Input.Cursors.Hand,
             };
             var left = viewLine.TextRight + 3 * (_view.FormattedLineSource?.ColumnWidth ?? 7);
             Canvas.SetLeft(block, left);
             Canvas.SetTop(block, viewLine.TextTop);
             block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             TextBounds = new Rect(left, viewLine.Top, block.DesiredSize.Width, viewLine.Height);
+            var cardOffset = new Point(left - _view.ViewportLeft, viewLine.Bottom - _view.ViewportTop + 2);
+            block.MouseEnter += (_, _) => _popup.Hover((commit.Sha, blameLine.FinalLine), _view.VisualElement, cardOffset,
+                () => new HoverCard(commit, repo, blameLine.OriginalLine));
+            block.MouseLeave += (_, _) => _popup.HoverEnded();
 
             _layer.AddAdornment(AdornmentPositioningBehavior.TextRelative, viewLine.Extent, "inline-blame", block, null);
         }
