@@ -82,6 +82,19 @@ namespace GitLineHistory.Core.History
                 NormalizeMessage(f.Length > 8 ? f[8] : ""), files);
         }
 
+        /// <summary>Joins <c>--name-status -z</c> and <c>--numstat -z</c> output into changed files.</summary>
+        internal static List<ChangedFile> Combine(string nameStatus, string numstat)
+        {
+            var counts = ParseNumstat(numstat);
+            return ParseNameStatus(nameStatus)
+                .Select(x =>
+                {
+                    counts.TryGetValue(x.Path, out var c);
+                    return new ChangedFile(x.Kind, x.Path, x.OldPath, c.Added, c.Deleted);
+                })
+                .ToList();
+        }
+
         /// <summary>Content of <paramref name="path"/> at <paramref name="revision"/>, or null if it doesn't exist there.</summary>
         public async Task<string?> GetFileAtAsync(string repoRoot, string revision, string path, CancellationToken ct)
         {
@@ -94,7 +107,7 @@ namespace GitLineHistory.Core.History
         private static DateTimeOffset ParseIso(string s) =>
             DateTimeOffset.Parse(s, CultureInfo.InvariantCulture, DateTimeStyles.None);
 
-        private static IEnumerable<(ChangeKind Kind, string Path, string? OldPath)> ParseNameStatus(string z)
+        internal static IEnumerable<(ChangeKind Kind, string Path, string? OldPath)> ParseNameStatus(string z)
         {
             var parts = z.Split('\0');
             var i = 0;

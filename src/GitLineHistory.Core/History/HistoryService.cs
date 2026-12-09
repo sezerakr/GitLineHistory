@@ -11,7 +11,7 @@ namespace GitLineHistory.Core.History
 
     public sealed class HistoryService
     {
-        private const string Format = "--format=%x1e%H%x1f%an%x1f%aI%x1f%s";
+        internal const string Format = "--format=%x1e%H%x1f%an%x1f%aI%x1f%s";
         private readonly IGitRunner _git;
 
         public HistoryService(IGitRunner git) => _git = git;
@@ -48,7 +48,7 @@ namespace GitLineHistory.Core.History
             });
         }
 
-        private static IReadOnlyList<HistoryEntry> Parse(string output, string fallbackPath, Func<IEnumerable<string>, string?> pathFromBody)
+        internal static IReadOnlyList<HistoryEntry> Parse(string output, string fallbackPath, Func<IEnumerable<string>, string?> pathFromBody)
         {
             var entries = new List<HistoryEntry>();
             foreach (var record in output.Replace("\r\n", "\n").Split('\x1e'))
