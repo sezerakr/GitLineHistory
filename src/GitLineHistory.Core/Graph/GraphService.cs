@@ -9,7 +9,10 @@ namespace GitLineHistory.Core.Graph
 {
     public enum RefKind
     {
+        /// <summary>HEAD with a branch checked out (that branch follows in the list).</summary>
         Head,
+        /// <summary>HEAD pointing straight at a commit.</summary>
+        DetachedHead,
         LocalBranch,
         RemoteBranch,
         Tag,
@@ -83,7 +86,7 @@ namespace GitLineHistory.Core.Graph
                 var d = raw.Trim();
                 if (d == "HEAD")
                 {
-                    refs.Add(new GitRef("HEAD", RefKind.Head));
+                    refs.Add(new GitRef("HEAD", RefKind.DetachedHead));
                     continue;
                 }
                 if (d.StartsWith("HEAD -> ", StringComparison.Ordinal))

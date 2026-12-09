@@ -83,7 +83,7 @@ namespace GitLineHistory.Vsix.UI
             Commit = commit;
             Row = row;
             IsWorking = isWorking;
-            IsHead = commit.Refs.Any(r => r.Kind == RefKind.Head);
+            IsHead = commit.Refs.Any(r => r.Kind == RefKind.Head || r.Kind == RefKind.DetachedHead);
             Message = isWorking ? $"Uncommitted changes ({workingCount} file{(workingCount == 1 ? "" : "s")})" : commit.Subject;
             Author = isWorking ? "" : commit.AuthorName;
             Date = isWorking ? "" : RelativeDate.Format(commit.AuthorTime, now);
@@ -127,6 +127,7 @@ namespace GitLineHistory.Vsix.UI
         private GraphLayout _layout = new GraphLayout();
         private bool _hasMore;
         private bool _loading;
+        private Task _inflight = Task.CompletedTask;
         private int _loadVersion;
         private bool _dirty;
         private FileSystemWatcher? _watcher;
@@ -217,10 +218,13 @@ namespace GitLineHistory.Vsix.UI
             _items.Clear();
             _hasMore = false;
             _status.Text = "Loading…";
-            LoadFirstAsync(_root, _allBranches.IsChecked == true, selectSha, version).FileAndForget("GitLineHistory/GraphLoad");
+            var load = LoadFirstAsync(_root, _allBranches.IsChecked == true, version);
+            _inflight = load;
+            load.FileAndForget("GitLineHistory/GraphLoad");
+            if (selectSha != null) SelectAsync(selectSha).FileAndForget("GitLineHistory/GraphSelect");
         }
 
-        private async Task LoadFirstAsync(string root, bool all, string? selectSha, int version)
+        private async Task LoadFirstAsync(string root, bool all, int version)
         {
             var graph = CoreServices.Instance.Graph;
             var status = CoreServices.Instance.Status;
@@ -229,12 +233,21 @@ namespace GitLineHistory.Vsix.UI
             try
             {
                 await TaskScheduler.Default;
-                var page = await graph.GetPageAsync(root, all, 0, PageSize, default);
-                var changes = await status.GetChangesAsync(root, default);
+                IReadOnlyList<GraphCommit> page;
+                try { page = await graph.GetPageAsync(root, all, 0, PageSize, default); }
+                catch (Exception e)
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (version == _loadVersion) _status.Text = "Couldn't load the graph: " + e.Message;
+                    return;
+                }
+                IReadOnlyList<Core.History.ChangedFile> changes;
+                try { changes = await status.GetChangesAsync(root, default); }
+                catch (Exception) { changes = Array.Empty<Core.History.ChangedFile>(); } // no working row rather than no graph
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (version != _loadVersion) return;
 
-                var head = page.FirstOrDefault(c => c.Refs.Any(r => r.Kind == RefKind.Head));
+                var head = page.FirstOrDefault(c => c.Refs.Any(r => r.Kind == RefKind.Head || r.Kind == RefKind.DetachedHead));
                 var commits = page.ToList();
                 GraphCommit? working = null;
                 if (changes.Count > 0 && head != null)
@@ -248,26 +261,37 @@ namespace GitLineHistory.Vsix.UI
             }
             finally
             {
-                _loading = false;
+                if (version == _loadVersion) _loading = false;
             }
-            if (selectSha != null) await SelectAsync(selectSha);
         }
 
+        /// <summary>Loads the next page; false when there is nothing more, a load is already running, or it failed.</summary>
         private async Task<bool> LoadMoreAsync()
         {
             if (_root == null || !_hasMore || _loading) return false;
+            var load = LoadMoreCoreAsync(_root, _allBranches.IsChecked == true, _loadVersion);
+            _inflight = load;
+            return await load;
+        }
+
+        private async Task<bool> LoadMoreCoreAsync(string root, bool all, int version)
+        {
             var graph = CoreServices.Instance.Graph;
             if (graph == null) return false;
-            var version = _loadVersion;
             var skip = _items.Count(i => !i.IsWorking);
             _loading = true;
             try
             {
                 _status.Text = "Loading more…";
-                var root = _root;
-                var all = _allBranches.IsChecked == true;
                 await TaskScheduler.Default;
-                var page = await graph.GetPageAsync(root, all, skip, PageSize, default);
+                IReadOnlyList<GraphCommit> page;
+                try { page = await graph.GetPageAsync(root, all, skip, PageSize, default); }
+                catch (Exception e)
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (version == _loadVersion) _status.Text = "Couldn't load more commits: " + e.Message;
+                    return false;
+                }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (version != _loadVersion) return false;
                 Append(page, 0);
@@ -277,7 +301,20 @@ namespace GitLineHistory.Vsix.UI
             }
             finally
             {
-                _loading = false;
+                if (version == _loadVersion) _loading = false;
+            }
+        }
+
+        /// <summary>Waits until no page is loading.</summary>
+        private async Task WaitIdleAsync()
+        {
+            var deadline = DateTime.UtcNow.AddMinutes(2);
+            while (_loading && DateTime.UtcNow < deadline)
+            {
+                try { await _inflight; }
+                catch (Exception) { } // reported by the load itself
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (_inflight.IsCompleted && _loading) await Task.Delay(50);
             }
         }
 
@@ -305,23 +342,44 @@ namespace GitLineHistory.Vsix.UI
         private async Task SelectAsync(string sha)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            for (var guard = 0; guard < MaxAutoLoad / PageSize + 1; guard++)
+            await WaitIdleAsync();
+            var root = _root;
+            var version = _loadVersion;
+            if (root == null) return;
+
+            // With only HEAD's history shown, find out first instead of walking thousands of commits.
+            if (_allBranches.IsChecked != true && CoreServices.Instance.Runner is { } runner && Core.Git.RefGuard.IsSafe(sha))
             {
-                var item = _items.FirstOrDefault(i => i.Commit.Sha.StartsWith(sha, StringComparison.OrdinalIgnoreCase) && !i.IsWorking);
+                await TaskScheduler.Default;
+                var r = await runner.RunAsync(root, new[] { "merge-base", "--is-ancestor", sha, "HEAD" });
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (version != _loadVersion) return;
+                if (r.ExitCode != 0)
+                {
+                    _status.Text = "That commit isn't in HEAD's history. Turn on \"All branches\" to look for it on other branches.";
+                    return;
+                }
+            }
+
+            for (var pages = 0; ; pages++)
+            {
+                if (version != _loadVersion) return; // a newer reload took over
+                var item = _items.FirstOrDefault(i => !i.IsWorking && i.Commit.Sha.StartsWith(sha, StringComparison.OrdinalIgnoreCase));
                 if (item != null)
                 {
                     _list.SelectedItem = item;
                     _list.ScrollIntoView(item);
                     return;
                 }
-                if (_loading)
-                {
-                    await Task.Delay(100);
-                    continue;
-                }
-                if (!await LoadMoreAsync()) break;
+                if (!_hasMore || pages >= MaxAutoLoad / PageSize) break;
+                await WaitIdleAsync();
+                if (!_hasMore) continue;
+                if (!await LoadMoreAsync() && !_loading) break;
             }
-            _status.Text = "That commit isn't in the graph (it isn't reachable from the branches shown).";
+            if (version == _loadVersion)
+                _status.Text = _hasMore
+                    ? $"That commit isn't in the newest {_items.Count} commits; scroll down to load more."
+                    : "That commit isn't in the graph (it isn't reachable from the branches shown).";
         }
 
         private void FindNext(bool backwards)
@@ -573,8 +631,8 @@ namespace GitLineHistory.Vsix.UI
             Children.Clear();
             if (Item is not { } item || item.IsWorking) return;
             var refs = item.Commit.Refs;
-            var detachedHead = refs.Any(r => r.Kind == RefKind.Head) && !refs.Any(r => r.Kind == RefKind.LocalBranch);
-            var shown = refs.Where(r => r.Kind != RefKind.Head).ToList();
+            var detachedHead = refs.Any(r => r.Kind == RefKind.DetachedHead);
+            var shown = refs.Where(r => r.Kind != RefKind.Head && r.Kind != RefKind.DetachedHead).ToList();
             if (detachedHead) Children.Add(Badge("HEAD", Palette.Get(1), bold: true, tooltip: "Detached HEAD"));
             foreach (var r in shown.Take(3))
             {

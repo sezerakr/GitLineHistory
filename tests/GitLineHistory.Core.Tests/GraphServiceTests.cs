@@ -23,6 +23,15 @@ public class GraphServiceTests
         }, refs);
     }
 
+    [Fact]
+    public void ParseDecorations_tells_detached_head_from_checked_out_branch()
+    {
+        Assert.Equal(new[] { new GitRef("HEAD", RefKind.DetachedHead), new GitRef("main", RefKind.LocalBranch) },
+            GraphService.ParseDecorations("HEAD, refs/heads/main"));
+        Assert.Equal(new[] { new GitRef("HEAD", RefKind.DetachedHead) }, GraphService.ParseDecorations("HEAD"));
+        Assert.Equal(RefKind.Head, GraphService.ParseDecorations("HEAD -> refs/heads/main")[0].Kind);
+    }
+
     [Theory]
     [InlineData("HEAD", 1)]
     [InlineData("", 0)]

@@ -91,7 +91,7 @@ namespace GitLineHistory.Vsix.Services
             Push = new PushCheck(Runner);
             var slow = new GitRunner(exe, SlowTimeout);
             Graph = new GraphService(slow);
-            Refs = new RefsService(Runner);
+            Refs = new RefsService(slow); // shortlog and ahead/behind walk history
             Search = new SearchService(slow);
             Compare = new CompareService(slow);
             Status = new StatusService(Runner);

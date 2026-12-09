@@ -17,10 +17,14 @@ namespace GitLineHistory.Core.History
         public HistoryService(IGitRunner git) => _git = git;
 
         /// <summary>Commits that touched the file, newest first, following renames.</summary>
-        public async Task<IReadOnlyList<HistoryEntry>> FileHistoryAsync(RepoInfo repo, CancellationToken ct)
+        /// <param name="revision">Start from this commit instead of HEAD.</param>
+        public async Task<IReadOnlyList<HistoryEntry>> FileHistoryAsync(RepoInfo repo, CancellationToken ct, string? revision = null)
         {
-            var r = await _git.RunAsync(repo.Root,
-                new[] { "log", "--follow", "--name-only", Format, "--", repo.RelativePath }, ct).ConfigureAwait(false);
+            var args = new List<string> { "log", "--follow", "--name-only", Format };
+            if (!AddRevision(args, revision)) return Array.Empty<HistoryEntry>();
+            args.Add("--");
+            args.Add(repo.RelativePath);
+            var r = await _git.RunAsync(repo.Root, args, ct).ConfigureAwait(false);
             if (!r.Success) return Array.Empty<HistoryEntry>();
 
             return Parse(r.StdOut, repo.RelativePath, body =>
@@ -33,10 +37,12 @@ namespace GitLineHistory.Core.History
         }
 
         /// <summary>Commits that changed HEAD lines <paramref name="headStart"/>..<paramref name="headEnd"/>, newest first.</summary>
-        public async Task<IReadOnlyList<HistoryEntry>> LineHistoryAsync(RepoInfo repo, int headStart, int headEnd, CancellationToken ct)
+        /// <param name="revision">Lines are numbered in this commit's version instead of HEAD's.</param>
+        public async Task<IReadOnlyList<HistoryEntry>> LineHistoryAsync(RepoInfo repo, int headStart, int headEnd, CancellationToken ct, string? revision = null)
         {
-            var r = await _git.RunAsync(repo.Root,
-                new[] { "log", $"-L{headStart},{headEnd}:{repo.RelativePath}", Format }, ct).ConfigureAwait(false);
+            var args = new List<string> { "log", $"-L{headStart},{headEnd}:{repo.RelativePath}", Format };
+            if (!AddRevision(args, revision)) return Array.Empty<HistoryEntry>();
+            var r = await _git.RunAsync(repo.Root, args, ct).ConfigureAwait(false);
             if (!r.Success) return Array.Empty<HistoryEntry>();
 
             return Parse(r.StdOut, repo.RelativePath, body =>
@@ -46,6 +52,14 @@ namespace GitLineHistory.Core.History
                         return line.Substring(6).TrimEnd('\t');
                 return null;
             });
+        }
+
+        private static bool AddRevision(List<string> args, string? revision)
+        {
+            if (revision == null) return true;
+            if (!RefGuard.IsSafe(revision)) return false;
+            args.Add(revision);
+            return true;
         }
 
         internal static IReadOnlyList<HistoryEntry> Parse(string output, string fallbackPath, Func<IEnumerable<string>, string?> pathFromBody)

@@ -154,33 +154,46 @@ namespace GitLineHistory.Vsix.UI
                 _pin.IsChecked = false;
                 force = true;
             }
+            RefreshAsync(force).FileAndForget("GitLineHistory/FollowHistoryRefresh");
+        }
+
+        private async Task RefreshAsync(bool force)
+        {
             if (EditorActivity.LastView is not { } view || ActiveBlame.ForView(view) is not { } ctx) return;
-            var repo = ctx.Tracker.Repo;
             var history = CoreServices.Instance.History;
             var commits = CoreServices.Instance.Commits;
-            if (repo == null || history == null || commits == null)
+            var target = history == null || commits == null ? null : await HistoryTarget.ResolveAsync(ctx);
+            if (target == null || history == null || commits == null)
             {
                 if (force) _title.Text = "This file isn't in a git repository.";
                 return;
             }
-
-            var fileName = Path.GetFileName(repo.RelativePath);
+            var repo = target.Repo;
+            var revision = target.Revision;
+            var fileName = Path.GetFileName(repo.RelativePath) + (revision != null ? " @ " + DiffOpener.Short(revision) : "");
             if (!_lineMode)
             {
-                var key = repo.Root + "|" + repo.RelativePath;
+                var key = repo.Root + "|" + repo.RelativePath + "|" + revision;
                 if (!force && key == _key) return;
                 _key = key;
-                Load(repo, fileName, ct => history.FileHistoryAsync(repo, ct));
+                Load(repo, fileName, ct => history.FileHistoryAsync(repo, ct, revision));
                 return;
             }
 
+            if (view.IsClosed) return;
             var (start, end) = ActiveBlame.SelectedLines(ctx);
             var snapshot = ctx.DocLine.Snapshot;
-            var lineKey = $"{repo.Root}|{repo.RelativePath}|{start}|{end}|{snapshot.Version.VersionNumber}";
+            var lineKey = $"{repo.Root}|{repo.RelativePath}|{revision}|{start}|{end}|{snapshot.Version.VersionNumber}";
             if (!force && lineKey == _key) return;
             _key = lineKey;
-            var bufferText = snapshot.GetText();
             var label = start == end ? $"line {start}" : $"lines {start}–{end}";
+            if (revision != null)
+            {
+                // A revision document is read-only and is that commit's content: its line numbers are the commit's.
+                Load(repo, $"{fileName} — {label}", ct => history.LineHistoryAsync(repo, start, end, ct, revision));
+                return;
+            }
+            var bufferText = snapshot.GetText();
             Load(repo, $"{fileName} — {label}", async ct =>
             {
                 var headText = await commits.GetFileAtAsync(repo.Root, "HEAD", repo.RelativePath, ct);

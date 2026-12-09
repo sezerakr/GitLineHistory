@@ -77,4 +77,23 @@ public class HistoryServiceTests
 
         Assert.Empty(await NewService().FileHistoryAsync(await Info(repo, "new.txt"), default));
     }
+
+    [Fact]
+    public async Task Histories_at_a_revision_ignore_later_commits()
+    {
+        using var repo = TestRepo.Create();
+        repo.WriteFile("a.txt", "one\ntwo\nthree\n");
+        var c1 = repo.Commit("c1");
+        repo.WriteFile("a.txt", "one\nTWO\nthree\n");
+        var c2 = repo.Commit("c2");
+        repo.WriteFile("a.txt", "one\nTwo!\nthree\n");
+        repo.Commit("c3");
+        var info = new RepoInfo(repo.Root, "a.txt");
+
+        var lines = await NewService().LineHistoryAsync(info, 2, 2, default, revision: c2);
+        var file = await NewService().FileHistoryAsync(info, default, revision: c2);
+
+        Assert.Equal(new[] { c2, c1 }, lines.Select(e => e.Sha));
+        Assert.Equal(new[] { c2, c1 }, file.Select(e => e.Sha));
+    }
 }

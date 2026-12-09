@@ -64,6 +64,9 @@ namespace GitLineHistory.Vsix.Editor
         public ITextBuffer Buffer => _buffer;
         public RepoInfo? Repo { get; private set; }
         public RevisionTag? Revision => _revision;
+
+        /// <summary>Path of the document on disk, if it has one.</summary>
+        public string? FilePath => _document?.FilePath;
         public BlameResult Result { get; private set; } = BlameResult.Empty;
         public IReadOnlyList<BlameBlock> Blocks { get; private set; } = Array.Empty<BlameBlock>();
 

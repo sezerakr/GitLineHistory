@@ -112,13 +112,32 @@ namespace GitLineHistory.Vsix.UI
             _header.Text = Path.GetFileName(root.TrimEnd('\\', '/')) + " — loading…";
 
             await TaskScheduler.Default;
-            var branches = await refs.GetBranchesAsync(root, default);
-            var tags = await refs.GetTagsAsync(root, default);
-            var stashes = await refs.GetStashesAsync(root, default);
-            var people = await refs.GetContributorsAsync(root, default);
-            var worktrees = await refs.GetWorktreesAsync(root, default);
-            var remotes = await refs.GetRemoteNamesAsync(root, default);
-            var current = await refs.GetCurrentBranchAsync(root, default);
+            // Each section loads on its own: one slow or failing git command must not blank the whole tree.
+            var failed = new List<string>();
+            async Task<IReadOnlyList<T>> SectionAsync<T>(string name, Func<Task<IReadOnlyList<T>>> load)
+            {
+                try { return await load(); }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    lock (failed) failed.Add($"{name} ({e.Message})");
+                    return Array.Empty<T>();
+                }
+            }
+            var branchesTask = SectionAsync("branches", () => refs.GetBranchesAsync(root, default));
+            var tagsTask = SectionAsync("tags", () => refs.GetTagsAsync(root, default));
+            var stashesTask = SectionAsync("stashes", () => refs.GetStashesAsync(root, default));
+            var peopleTask = SectionAsync("contributors", () => refs.GetContributorsAsync(root, default));
+            var worktreesTask = SectionAsync("worktrees", () => refs.GetWorktreesAsync(root, default));
+            var remotesTask = SectionAsync("remotes", () => refs.GetRemoteNamesAsync(root, default));
+            string? current = null;
+            try { current = await refs.GetCurrentBranchAsync(root, default); }
+            catch (Exception e) when (e is not OutOfMemoryException) { lock (failed) failed.Add($"current branch ({e.Message})"); }
+            var branches = await branchesTask;
+            var tags = await tagsTask;
+            var stashes = await stashesTask;
+            var people = await peopleTask;
+            var worktrees = await worktreesTask;
+            var remotes = await remotesTask;
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (version != _version) return;
 
@@ -126,6 +145,15 @@ namespace GitLineHistory.Vsix.UI
             _header.Text = Path.GetFileName(root.TrimEnd('\\', '/'))
                 + (current != null ? $" — on {current}" : " — detached HEAD")
                 + (currentInfo?.Upstream != null ? $"  {Track(currentInfo)} {currentInfo.Upstream}" : "");
+            if (failed.Count > 0)
+            {
+                _header.Text += "   — couldn't load: " + string.Join(", ", failed);
+                _header.ToolTip = string.Join("\n", failed);
+            }
+            else
+            {
+                _header.ToolTip = null;
+            }
 
             var expanded = new HashSet<string>(_tree.Items.OfType<TreeViewItem>().Where(i => i.IsExpanded).Select(i => i.Header?.ToString()?.Split(' ')[0] ?? ""));
             _tree.Items.Clear();

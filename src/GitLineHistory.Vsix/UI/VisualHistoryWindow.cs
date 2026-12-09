@@ -166,14 +166,20 @@ namespace GitLineHistory.Vsix.UI
                 _pin.IsChecked = false;
                 force = true;
             }
+            RefreshAsync(force).FileAndForget("GitLineHistory/VisualRefresh");
+        }
+
+        private async Task RefreshAsync(bool force)
+        {
             if (EditorActivity.LastView is not { } view || ActiveBlame.ForView(view) is not { } ctx) return;
-            var repo = ctx.Tracker.Repo;
             var service = CoreServices.Instance.VisualHistory;
-            if (repo == null || service == null)
+            var target = service == null ? null : await HistoryTarget.ResolveAsync(ctx);
+            if (target == null || service == null)
             {
                 if (force) _title.Text = "This file isn't in a git repository.";
                 return;
             }
+            var repo = target.Repo;
             var key = repo.Root + "|" + repo.RelativePath;
             if (!force && key == _key) return;
             _key = key;
@@ -182,7 +188,7 @@ namespace GitLineHistory.Vsix.UI
             var cts = _cts = new CancellationTokenSource();
             var name = Path.GetFileName(repo.RelativePath);
             _title.Text = $"{name} — loading…";
-            LoadAsync(service, repo, name, cts.Token).FileAndForget("GitLineHistory/VisualHistory");
+            await LoadAsync(service, repo, name, cts.Token);
         }
 
         private async Task LoadAsync(VisualHistoryService service, RepoInfo repo, string name, CancellationToken ct)

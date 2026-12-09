@@ -139,7 +139,7 @@ namespace GitLineHistory.Vsix.UI
 
             var comparePanel = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             var compareBar = Ui.Toolbar(_left, Ui.Text("↔", muted: true), _right,
-                Ui.Button("Swap", () => { var l = _left.Text; _left.Text = _right.Text; _right.Text = l; }),
+                Ui.Button("Swap", Swap, "Swap the two sides (the working tree can only be on the right)"),
                 Ui.Button("Compare", RunCompare));
             ((FrameworkElement)compareBar.Children[1]).Margin = new Thickness(0, 0, 6, 0);
             DockPanel.SetDock(compareBar, Dock.Top);
@@ -160,6 +160,18 @@ namespace GitLineHistory.Vsix.UI
             _compareStatus.Text = "Pick two branches, tags or commits, or a ref and the working tree.";
 
             IsVisibleChanged += (_, _) => { if (IsVisible && _root == null) UseCurrentRepo(); };
+        }
+
+        private void Swap()
+        {
+            if (_right.Text.Trim() == WorkingTree)
+            {
+                _compareStatus.Text = "The working tree can only be on the right side.";
+                return;
+            }
+            var l = _left.Text;
+            _left.Text = _right.Text;
+            _right.Text = l;
         }
 
         public void UseCurrentRepo() => UseCurrentRepoAsync().FileAndForget("GitLineHistory/SearchRepo");
@@ -270,6 +282,11 @@ namespace GitLineHistory.Vsix.UI
             if (left.Length == 0 || rightText.Length == 0)
             {
                 _compareStatus.Text = "Pick both sides to compare.";
+                return;
+            }
+            if (left == WorkingTree)
+            {
+                _compareStatus.Text = "The working tree can only be on the right side.";
                 return;
             }
             var right = rightText == WorkingTree ? null : rightText;
