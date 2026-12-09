@@ -27,6 +27,9 @@ namespace GitLineHistory.Vsix.Services
                     .FileAndForget("GitLineHistory/BlameBefore");
             };
 
+            HoverCardActions.OpenInGitLab = (repo, commit, originalLine) =>
+                GitLabOpener.OpenLineAsync(repo, commit, originalLine, originalLine).FileAndForget("GitLineHistory/OpenInGitLab");
+
             HoverCardActions.BlameRevisionBefore = (repo, sha, path) =>
                 RevisionDocumentOpener.OpenAsync(repo, sha + "^", path, 1).FileAndForget("GitLineHistory/BlameBeforeRow");
         }

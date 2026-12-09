@@ -4,6 +4,7 @@ using Community.VisualStudio.Toolkit;
 using GitLineHistory.Core.Blame;
 using GitLineHistory.Core.Git;
 using GitLineHistory.Core.History;
+using GitLineHistory.Core.Remote;
 using GitLineHistory.Core.Settings;
 using GitLineHistory.Vsix.Options;
 using Microsoft.VisualStudio.Imaging;
@@ -43,6 +44,7 @@ namespace GitLineHistory.Vsix.Services
         public BlameService? Blame { get; private set; }
         public CommitDetailsService? Commits { get; private set; }
         public HistoryService? History { get; private set; }
+        public PushCheck? Push { get; private set; }
 
         public bool IsAvailable => Runner != null;
 
@@ -57,6 +59,7 @@ namespace GitLineHistory.Vsix.Services
                 Blame = null;
                 Commits = null;
                 History = null;
+                Push = null;
                 WarnMissingGitOnce();
                 return;
             }
@@ -65,6 +68,7 @@ namespace GitLineHistory.Vsix.Services
             Blame = new BlameService(Runner);
             Commits = new CommitDetailsService(Runner);
             History = new HistoryService(Runner);
+            Push = new PushCheck(Runner);
         }
 
         private void WarnMissingGitOnce()

@@ -32,5 +32,6 @@ namespace GitLineHistory.Vsix
         public const int ShowCommitDetails = 0x0120;
         public const int ShowFileHistory = 0x0130;
         public const int ShowLineHistory = 0x0131;
+        public const int OpenLineInGitLab = 0x0140;
     }
 }

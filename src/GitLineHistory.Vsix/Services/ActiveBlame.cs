@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Community.VisualStudio.Toolkit;
 using GitLineHistory.Core.Blame;
@@ -21,6 +22,24 @@ namespace GitLineHistory.Vsix.Services
             if (point == null) return null;
             var line = point.Value.GetContainingLine();
             return new ActiveBlameContext(view, tracker, line, tracker.GetBlameLine(line));
+        }
+
+        /// <summary>1-based document lines of the selection, or of the caret line when nothing is selected.</summary>
+        public static (int Start, int End) SelectedLines(ActiveBlameContext ctx)
+        {
+            var selection = ctx.View.Selection;
+            if (selection.IsEmpty) return (ctx.DocLine.LineNumber + 1, ctx.DocLine.LineNumber + 1);
+
+            var buffer = ctx.Tracker.Buffer;
+            var graph = ctx.View.BufferGraph;
+            var first = graph.MapDownToBuffer(selection.Start.Position, PointTrackingMode.Positive, buffer, PositionAffinity.Successor) ?? ctx.DocLine.Start;
+            var last = graph.MapDownToBuffer(selection.End.Position, PointTrackingMode.Negative, buffer, PositionAffinity.Predecessor) ?? ctx.DocLine.End;
+            var startLine = first.GetContainingLine().LineNumber;
+            var endLine = last.GetContainingLine();
+            var endNumber = endLine.LineNumber;
+            // A selection ending at column 0 doesn't include that line.
+            if (last == endLine.Start && endNumber > startLine) endNumber--;
+            return (startLine + 1, Math.Max(startLine, endNumber) + 1);
         }
     }
 }
