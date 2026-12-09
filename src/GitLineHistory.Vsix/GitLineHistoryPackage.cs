@@ -13,7 +13,7 @@ namespace GitLineHistory.Vsix
     [ProvideOptionPage(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true, SupportsProfiles = true)]
     [ProvideProfile(typeof(Options.OptionsProvider.GeneralOptionsPage), "Git Line History", "General", 0, 0, true)]
     [ProvideToolWindow(typeof(UI.CommitDetailsWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.SolutionExplorer)]
-    [ProvideToolWindow(typeof(UI.HistoryWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.SolutionExplorer)]
+    [ProvideToolWindow(typeof(UI.HistoryWindow.Pane), Style = VsDockStyle.Tabbed, Window = WindowGuids.OutputWindow)]
     [Guid(PackageGuids.GitLineHistoryString)]
     public sealed class GitLineHistoryPackage : ToolkitPackage
     {

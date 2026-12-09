@@ -15,19 +15,6 @@ public class GitRunnerTests
         Assert.Equal("true", r.StdOut.Trim());
     }
 
-    [Fact]
-    public async Task RunAsync_passes_utf8_stdin()
-    {
-        using var repo = TestRepo.Create();
-        const string text = "ğüşİöç\n";
-        repo.WriteFile("t.txt", text);
-        var expected = repo.Git("hash-object", "t.txt").Trim();
-
-        var r = await NewRunner().RunAsync(repo.Root, new[] { "hash-object", "--stdin" }, text);
-
-        Assert.True(r.Success, r.StdErr);
-        Assert.Equal(expected, r.StdOut.Trim());
-    }
 
     [Fact]
     public async Task RunAsync_throws_on_cancel()
@@ -36,7 +23,7 @@ public class GitRunnerTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => NewRunner().RunAsync(repo.Root, new[] { "status" }, null, cts.Token));
+            () => NewRunner().RunAsync(repo.Root, new[] { "status" }, cts.Token));
     }
 
     [Fact]
@@ -60,4 +47,5 @@ public class GitRunnerTests
         Assert.NotNull(found);
         Assert.True(File.Exists(found));
     }
+
 }

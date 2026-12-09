@@ -106,7 +106,7 @@ namespace GitLineHistory.Vsix.Editor
         {
             _layer.RemoveAllAdornments();
             TextBounds = null;
-            if (!_services.Settings.InlineBlameEnabled || _view.IsClosed || _view.InLayout) return;
+            if (!_services.Settings.InlineBlameEnabled || _view.IsClosed || _view.InLayout || _view.TextViewLines == null) return;
 
             var docPoint = _view.Caret.Position.Point.GetPoint(_tracker.Buffer, PositionAffinity.Successor);
             if (docPoint == null) return;

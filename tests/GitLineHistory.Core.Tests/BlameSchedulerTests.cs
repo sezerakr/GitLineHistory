@@ -7,11 +7,11 @@ public class BlameSchedulerTests
     /// <summary>Delay controlled by the test: each call is recorded and completes when released or cancelled.</summary>
     private sealed class FakeDelay
     {
-        public readonly List<TaskCompletionSource> Calls = new();
+        public readonly List<TaskCompletionSource<bool>> Calls = new();
 
         public Task Delay(TimeSpan _, CancellationToken ct)
         {
-            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             ct.Register(() => tcs.TrySetCanceled(ct));
             lock (Calls) Calls.Add(tcs);
             return tcs.Task;
@@ -31,9 +31,9 @@ public class BlameSchedulerTests
         s.Request(ct => { started.Add(1); return Task.FromResult(1); }, r => result.TrySetResult(r));
         s.Request(ct => { started.Add(2); return Task.FromResult(2); }, r => result.TrySetResult(r));
         Assert.True(delay.Calls[0].Task.IsCanceled);
-        delay.Calls[1].SetResult();
+        delay.Calls[1].SetResult(true);
 
-        Assert.Equal(2, await result.Task.WaitAsync(Timeout));
+        Assert.Equal(2, await result.Task.Within(Timeout));
         Assert.Equal(new[] { 2 }, started);
     }
 
@@ -43,11 +43,11 @@ public class BlameSchedulerTests
         using var s = new BlameScheduler(TimeSpan.FromMilliseconds(500));
         var slow = new TaskCompletionSource<int>();
         var results = new List<int>();
-        var second = new TaskCompletionSource();
+        var second = new TaskCompletionSource<bool>();
 
         s.Request(ct => slow.Task, r => { lock (results) results.Add(r); }, immediate: true);
-        s.Request(ct => Task.FromResult(2), r => { lock (results) results.Add(r); second.TrySetResult(); }, immediate: true);
-        await second.Task.WaitAsync(Timeout);
+        s.Request(ct => Task.FromResult(2), r => { lock (results) results.Add(r); second.TrySetResult(true); }, immediate: true);
+        await second.Task.Within(Timeout);
         slow.SetResult(1);
         await Task.Delay(100);
 
@@ -63,7 +63,7 @@ public class BlameSchedulerTests
 
         s.Request(ct => Task.FromResult(7), r => result.TrySetResult(r), immediate: true);
 
-        Assert.Equal(7, await result.Task.WaitAsync(Timeout));
+        Assert.Equal(7, await result.Task.Within(Timeout));
         Assert.Empty(delay.Calls);
     }
 
@@ -77,7 +77,7 @@ public class BlameSchedulerTests
 
         s.Request<int>(ct => throw new InvalidOperationException("boom"), _ => gotResult = true, immediate: true);
 
-        var e = await error.Task.WaitAsync(Timeout);
+        var e = await error.Task.Within(Timeout);
         Assert.Equal("boom", e.Message);
         Assert.False(gotResult);
     }

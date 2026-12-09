@@ -27,7 +27,7 @@ namespace GitLineHistory.Core.Git
 
             if (!_byDirectory.TryGetValue(dir, out var entry))
             {
-                var r = await _git.RunAsync(dir, new[] { "rev-parse", "--show-toplevel", "--show-prefix" }, null, ct).ConfigureAwait(false);
+                var r = await _git.RunAsync(dir, new[] { "rev-parse", "--show-toplevel", "--show-prefix" }, ct).ConfigureAwait(false);
                 if (!r.Success) return null;
                 var lines = r.StdOut.Replace("\r", "").Split('\n');
                 if (lines.Length < 1 || lines[0].Length == 0) return null;
@@ -41,7 +41,7 @@ namespace GitLineHistory.Core.Git
         /// <summary>Full SHA of HEAD, or null for an unborn branch or on error.</summary>
         public async Task<string?> GetHeadAsync(string root, CancellationToken ct)
         {
-            var r = await _git.RunAsync(root, new[] { "rev-parse", "--verify", "-q", "HEAD" }, null, ct).ConfigureAwait(false);
+            var r = await _git.RunAsync(root, new[] { "rev-parse", "--verify", "-q", "HEAD" }, ct).ConfigureAwait(false);
             var sha = r.StdOut.Trim();
             return r.Success && sha.Length == 40 ? sha : null;
         }

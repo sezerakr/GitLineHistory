@@ -57,7 +57,7 @@ namespace GitLineHistory.Vsix.UI
 
             var shaRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             shaRow.Children.Add(new TextBlock { Text = commit.ShortSha, FontFamily = new System.Windows.Media.FontFamily("Consolas"), VerticalAlignment = VerticalAlignment.Center });
-            shaRow.Children.Add(Link("Copy SHA", () => Clipboard.SetText(commit.Sha), new Thickness(8, 0, 0, 0)));
+            shaRow.Children.Add(Link("Copy SHA", () => ClipboardHelper.TrySetText(commit.Sha), new Thickness(8, 0, 0, 0)));
             stack.Children.Add(shaRow);
 
             var links = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };

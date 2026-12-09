@@ -25,6 +25,15 @@ public class GitLabUrlBuilderTests
     }
 
     [Theory]
+    [InlineData("https://gitlab.corp.local/gitlab/group/proj.git")]
+    [InlineData("https://gitlab.corp.local/GitLab/group/proj")]
+    public void ProjectWebUrl_override_subpath_not_doubled_for_https_remote(string remote)
+    {
+        Assert.Equal("https://gitlab.corp.local/gitlab/group/proj",
+            GitLabUrlBuilder.ProjectWebUrl(remote, "https://gitlab.corp.local/gitlab"));
+    }
+
+    [Theory]
     [InlineData("not a url")]
     [InlineData("")]
     [InlineData("C:\\repos\\local")]

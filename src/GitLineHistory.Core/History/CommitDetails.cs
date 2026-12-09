@@ -43,7 +43,7 @@ namespace GitLineHistory.Core.History
         /// <summary>Full commit message (subject and body), or null if the commit doesn't exist.</summary>
         public async Task<string?> GetMessageAsync(string repoRoot, string sha, CancellationToken ct)
         {
-            var r = await _git.RunAsync(repoRoot, new[] { "show", "-s", "--format=%B", sha, "--" }, null, ct).ConfigureAwait(false);
+            var r = await _git.RunAsync(repoRoot, new[] { "show", "-s", "--format=%B", sha, "--" }, ct).ConfigureAwait(false);
             return r.Success ? NormalizeMessage(r.StdOut) : null;
         }
 
@@ -52,7 +52,7 @@ namespace GitLineHistory.Core.History
         {
             var show = await _git.RunAsync(repoRoot,
                 new[] { "show", "-s", "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%B", sha, "--" },
-                null, ct).ConfigureAwait(false);
+                ct).ConfigureAwait(false);
             if (!show.Success) throw new InvalidOperationException($"Commit {sha} not found: {show.StdErr.Trim()}");
 
             var f = show.StdOut.Split('\0');
@@ -62,9 +62,9 @@ namespace GitLineHistory.Core.History
                 ? new[] { "--root", f[0] }
                 : new[] { parents[0], f[0] };
             var status = await _git.RunAsync(repoRoot,
-                new[] { "diff-tree", "-r", "-M", "--no-commit-id", "--name-status", "-z" }.Concat(range).ToArray(), null, ct).ConfigureAwait(false);
+                new[] { "diff-tree", "-r", "-M", "--no-commit-id", "--name-status", "-z" }.Concat(range).ToArray(), ct).ConfigureAwait(false);
             var numstat = await _git.RunAsync(repoRoot,
-                new[] { "diff-tree", "-r", "-M", "--no-commit-id", "--numstat", "-z" }.Concat(range).ToArray(), null, ct).ConfigureAwait(false);
+                new[] { "diff-tree", "-r", "-M", "--no-commit-id", "--numstat", "-z" }.Concat(range).ToArray(), ct).ConfigureAwait(false);
 
             var counts = ParseNumstat(numstat.StdOut);
             var files = ParseNameStatus(status.StdOut)
@@ -83,7 +83,7 @@ namespace GitLineHistory.Core.History
         /// <summary>Content of <paramref name="path"/> at <paramref name="revision"/>, or null if it doesn't exist there.</summary>
         public async Task<string?> GetFileAtAsync(string repoRoot, string revision, string path, CancellationToken ct)
         {
-            var r = await _git.RunAsync(repoRoot, new[] { "show", $"{revision}:{path}" }, null, ct).ConfigureAwait(false);
+            var r = await _git.RunAsync(repoRoot, new[] { "show", $"{revision}:{path}" }, ct).ConfigureAwait(false);
             return r.Success ? r.StdOut : null;
         }
 

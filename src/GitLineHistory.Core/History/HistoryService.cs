@@ -20,7 +20,7 @@ namespace GitLineHistory.Core.History
         public async Task<IReadOnlyList<HistoryEntry>> FileHistoryAsync(RepoInfo repo, CancellationToken ct)
         {
             var r = await _git.RunAsync(repo.Root,
-                new[] { "log", "--follow", "--name-only", Format, "--", repo.RelativePath }, null, ct).ConfigureAwait(false);
+                new[] { "log", "--follow", "--name-only", Format, "--", repo.RelativePath }, ct).ConfigureAwait(false);
             if (!r.Success) return Array.Empty<HistoryEntry>();
 
             return Parse(r.StdOut, repo.RelativePath, body =>
@@ -36,7 +36,7 @@ namespace GitLineHistory.Core.History
         public async Task<IReadOnlyList<HistoryEntry>> LineHistoryAsync(RepoInfo repo, int headStart, int headEnd, CancellationToken ct)
         {
             var r = await _git.RunAsync(repo.Root,
-                new[] { "log", $"-L{headStart},{headEnd}:{repo.RelativePath}", Format }, null, ct).ConfigureAwait(false);
+                new[] { "log", $"-L{headStart},{headEnd}:{repo.RelativePath}", Format }, ct).ConfigureAwait(false);
             if (!r.Success) return Array.Empty<HistoryEntry>();
 
             return Parse(r.StdOut, repo.RelativePath, body =>

@@ -139,7 +139,7 @@ namespace GitLineHistory.Vsix.Editor
 
         private void Redraw()
         {
-            if (_disposed || _view.IsClosed || _view.InLayout) return;
+            if (_disposed || _view.IsClosed || _view.InLayout || _view.TextViewLines == null) return;
             Children.Clear();
             _hitAreas.Clear();
 

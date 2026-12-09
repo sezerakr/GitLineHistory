@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +15,8 @@ namespace GitLineHistory.Core.Git
 
     public interface IGitRunner
     {
-        Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, string? stdin = null, CancellationToken ct = default);
+        /// <remarks>No stdin: on .NET Framework a redirected stdin starts with the console encoding's BOM, so text goes through files.</remarks>
+        Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, CancellationToken ct = default);
     }
 
     public sealed class GitNotFoundException : Exception
@@ -38,7 +38,7 @@ namespace GitLineHistory.Core.Git
             _timeout = timeout ?? TimeSpan.FromSeconds(15);
         }
 
-        public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, string? stdin = null, CancellationToken ct = default)
+        public async Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
 
@@ -51,7 +51,6 @@ namespace GitLineHistory.Core.Git
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 StandardOutputEncoding = Utf8NoBom,
@@ -79,25 +78,6 @@ namespace GitLineHistory.Core.Git
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
             using (linked.Token.Register(() => exited.TrySetCanceled()))
             {
-                try
-                {
-                    var input = process.StandardInput.BaseStream;
-                    if (stdin != null)
-                    {
-                        var bytes = Utf8NoBom.GetBytes(stdin);
-                        await input.WriteAsync(bytes, 0, bytes.Length, linked.Token).ConfigureAwait(false);
-                    }
-                    input.Close();
-                }
-                catch (IOException)
-                {
-                    // git exited before reading all input; its exit code and stderr tell the story.
-                }
-                catch (OperationCanceledException)
-                {
-                    // handled by awaiting 'exited' below
-                }
-
                 try
                 {
                     await exited.Task.ConfigureAwait(false);

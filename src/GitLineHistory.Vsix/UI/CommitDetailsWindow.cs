@@ -24,6 +24,9 @@ namespace GitLineHistory.Vsix.UI
 
         internal static CommitDetailsControl? Control { get; private set; }
 
+        /// <summary>Request made before the (async) window content existed; consumed by <see cref="CreateAsync"/>.</summary>
+        private static (string Root, string Sha)? _pending;
+
         public override string GetTitle(int toolWindowId) => "Git Commit Details";
 
         public override Type PaneType => typeof(Pane);
@@ -31,15 +34,21 @@ namespace GitLineHistory.Vsix.UI
         public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
             Control = new CommitDetailsControl();
+            if (_pending is { } p)
+            {
+                _pending = null;
+                Control.Load(p.Root, p.Sha);
+            }
             return Task.FromResult<FrameworkElement>(Control);
         }
 
         /// <summary>Shows the window (loading the package if needed) with <paramref name="sha"/>.</summary>
-        internal static async Task ShowCommitAsync(string repoRoot, string sha)
+        internal static async Task ShowCommitAsync(string repoRoot, string sha, bool activate = true)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            await VS.Windows.ShowToolWindowAsync(new Guid(PaneGuid));
-            Control?.Load(repoRoot, sha);
+            if (Control != null) Control.Load(repoRoot, sha);
+            else _pending = (repoRoot, sha);
+            await ToolWindowShower.ShowAsync(PaneGuid, activate);
         }
 
         [Guid(PaneGuid)]

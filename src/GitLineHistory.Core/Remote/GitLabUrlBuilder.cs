@@ -57,9 +57,17 @@ namespace GitLineHistory.Core.Remote
             path = path.Trim('/');
             if (path.Length == 0) return null;
 
-            var webBase = !string.IsNullOrWhiteSpace(webBaseOverride)
-                ? webBaseOverride!.Trim().TrimEnd('/')
-                : port > 0 ? $"{scheme}://{host}:{port}" : $"{scheme}://{host}";
+            if (string.IsNullOrWhiteSpace(webBaseOverride))
+                return port > 0 ? $"{scheme}://{host}:{port}/{path}" : $"{scheme}://{host}/{path}";
+
+            var webBase = webBaseOverride!.Trim().TrimEnd('/');
+            // An HTTP(S) remote of a sub-path install already starts with that sub-path: don't repeat it.
+            if (Uri.TryCreate(webBase, UriKind.Absolute, out var baseUri))
+            {
+                var prefix = baseUri.AbsolutePath.Trim('/');
+                if (prefix.Length > 0 && path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+                    path = path.Substring(prefix.Length + 1);
+            }
             return $"{webBase}/{path}";
         }
 

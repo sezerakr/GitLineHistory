@@ -29,8 +29,9 @@ namespace GitLineHistory.Vsix.Services
             var shortSha = Short(sha);
             var shortParent = parentSha == null ? "empty" : Short(parentSha);
             var fileName = Path.GetFileName(file.Path);
-            var leftFile = WriteTemp(Path.Combine(shortSha, "before"), fileName, left);
-            var rightFile = WriteTemp(Path.Combine(shortSha, "after"), fileName, right);
+            var folder = Path.Combine(shortSha, Guid.NewGuid().ToString("N").Substring(0, 8));
+            var leftFile = WriteTemp(Path.Combine(folder, "before"), fileName, left);
+            var rightFile = WriteTemp(Path.Combine(folder, "after"), fileName, right);
 
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             var diff = await VS.GetRequiredServiceAsync<SVsDifferenceService, IVsDifferenceService>();

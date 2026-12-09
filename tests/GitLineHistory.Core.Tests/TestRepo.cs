@@ -70,9 +70,7 @@ public sealed class TestRepo : IDisposable
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        psi.ArgumentList.Add("-c");
-        psi.ArgumentList.Add("core.quotepath=off");
-        foreach (var a in args) psi.ArgumentList.Add(a);
+        psi.Arguments = GitLineHistory.Core.Git.CommandLine.Join(new[] { "-c", "core.quotepath=off" }.Concat(args));
         if (env != null) foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();

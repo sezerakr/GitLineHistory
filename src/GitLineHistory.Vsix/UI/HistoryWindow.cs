@@ -25,6 +25,9 @@ namespace GitLineHistory.Vsix.UI
 
         internal static HistoryControl? Control { get; private set; }
 
+        /// <summary>Request made before the (async) window content existed; consumed by <see cref="CreateAsync"/>.</summary>
+        private static (RepoInfo Repo, string Title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> Load)? _pending;
+
         public override string GetTitle(int toolWindowId) => "Git Line History";
 
         public override Type PaneType => typeof(Pane);
@@ -32,6 +35,11 @@ namespace GitLineHistory.Vsix.UI
         public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
             Control = new HistoryControl();
+            if (_pending is { } p)
+            {
+                _pending = null;
+                Control.Load(p.Repo, p.Title, p.Load);
+            }
             return Task.FromResult<FrameworkElement>(Control);
         }
 
@@ -39,8 +47,9 @@ namespace GitLineHistory.Vsix.UI
         internal static async Task ShowAsync(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            await VS.Windows.ShowToolWindowAsync(new Guid(PaneGuid));
-            Control?.Load(repo, title, load);
+            if (Control != null) Control.Load(repo, title, load);
+            else _pending = (repo, title, load);
+            await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
         }
 
         [Guid(PaneGuid)]
@@ -100,7 +109,7 @@ namespace GitLineHistory.Vsix.UI
                 if (_repo != null && Selected is { } row)
                     HoverCardActions.BlameRevisionBefore?.Invoke(_repo, row.Entry.Sha, row.Entry.PathAtCommit);
             };
-            _copySha.Click += (_, _) => { if (Selected is { } row) Clipboard.SetText(row.Entry.Sha); };
+            _copySha.Click += (_, _) => { if (Selected is { } row) ClipboardHelper.TrySetText(row.Entry.Sha); };
             var menu = new ContextMenu();
             menu.Items.Add(_openDiff);
             menu.Items.Add(_blameBefore);
@@ -148,7 +157,7 @@ namespace GitLineHistory.Vsix.UI
         private void ShowSelectedCommit()
         {
             if (_repo != null && Selected is { } row)
-                CommitDetailsWindow.ShowCommitAsync(_repo.Root, row.Entry.Sha).FileAndForget("GitLineHistory/HistoryShowCommit");
+                CommitDetailsWindow.ShowCommitAsync(_repo.Root, row.Entry.Sha, activate: false).FileAndForget("GitLineHistory/HistoryShowCommit");
         }
 
         private void OpenSelectedDiff()

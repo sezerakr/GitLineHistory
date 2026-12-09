@@ -232,11 +232,21 @@ namespace GitLineHistory.Vsix.Editor
             immediate);
         }
 
+        /// <summary>Editor lines excluding a final empty line, which is how git counts them.</summary>
+        private static int GitLineCount(ITextSnapshot snapshot)
+        {
+            var count = snapshot.LineCount;
+            return snapshot.GetLineFromLineNumber(count - 1).Length == 0 ? count - 1 : count;
+        }
+
         private void Apply(ITextSnapshot? snapshot, BlameResult result, RepoInfo? repo, string? head)
         {
             // Ignore results older than what we already show.
             if (snapshot != null && _blameSnapshot != null &&
                 snapshot.Version.VersionNumber < _blameSnapshot.Version.VersionNumber) return;
+
+            if (snapshot != null && result.Lines.Count > 0 && result.Lines.Count != GitLineCount(snapshot))
+                result = BlameResult.Empty; // line i of the blame wouldn't be editor line i
 
             _blameSnapshot = snapshot;
             Result = result;

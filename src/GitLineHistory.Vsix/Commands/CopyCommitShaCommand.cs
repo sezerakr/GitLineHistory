@@ -24,8 +24,8 @@ namespace GitLineHistory.Vsix.Commands
                 await VS.StatusBar.ShowMessageAsync(HoverCard.NotCommittedText);
                 return;
             }
-            Clipboard.SetText(commit.Sha);
-            await VS.StatusBar.ShowMessageAsync($"Copied {commit.Sha}");
+            if (ClipboardHelper.TrySetText(commit.Sha))
+                await VS.StatusBar.ShowMessageAsync($"Copied {commit.Sha}");
         }
     }
 }

@@ -4,8 +4,10 @@ namespace GitLineHistory.Core.Tests;
 
 public class BlameBlocksTests
 {
+    private static readonly DateTimeOffset Epoch = new(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     private static CommitInfo C(string sha) =>
-        new(sha, "n", "e", DateTimeOffset.UnixEpoch, "n", DateTimeOffset.UnixEpoch, "s", null, null, "f");
+        new(sha, "n", "e", Epoch, "n", Epoch, "s", null, null, "f");
 
     [Fact]
     public void Group_merges_consecutive_lines_of_same_commit()

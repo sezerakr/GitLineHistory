@@ -116,4 +116,52 @@ public class BlameServiceTests
         Assert.Equal("old.cs", mid.Lines[0].Commit.Filename);
         Assert.Equal(2, mid.Lines.Count);
     }
+
+    [Fact]
+    public async Task BlameBufferAsync_unaffected_by_utf8_console_input_encoding()
+    {
+        using var repo = TestRepo.Create();
+        repo.WriteFile("a.txt", "ğüş\nb\n");
+        repo.Commit("one");
+
+        var original = Console.InputEncoding;
+        try
+        {
+            try { Console.InputEncoding = new System.Text.UTF8Encoding(true); }
+            catch (IOException) { return; } // no console attached: nothing to prove here
+
+            var r = await NewService().BlameBufferAsync(await Info(repo, "a.txt"), "ğüş\nb\n", default);
+
+            Assert.Equal(2, r.Lines.Count);
+            Assert.DoesNotContain(r.Lines, l => l.Commit.IsUncommitted);
+        }
+        finally
+        {
+            try { Console.InputEncoding = original; } catch (IOException) { }
+        }
+    }
+
+    [Theory]
+    [InlineData("a\rX\nb\n")]
+    [InlineData("a\u2028X\nb\n")]
+    [InlineData("a\u2029X\nb\n")]
+    [InlineData("a\u0085X\nb\n")]
+    public async Task BlameBufferAsync_returns_empty_when_editor_and_git_count_lines_differently(string buffer)
+    {
+        using var repo = TestRepo.Create();
+        repo.WriteFile("a.txt", "a\nb\n");
+        repo.Commit("one");
+
+        var r = await NewService().BlameBufferAsync(await Info(repo, "a.txt"), buffer, default);
+
+        Assert.Empty(r.Lines);
+    }
+
+    [Fact]
+    public void ExpectedLineCount_matches_git_counting()
+    {
+        Assert.Equal(2, BlameService.GitLineCount("a\nb\n"));
+        Assert.Equal(2, BlameService.GitLineCount("a\r\nb"));
+        Assert.Equal(0, BlameService.GitLineCount(""));
+    }
 }
