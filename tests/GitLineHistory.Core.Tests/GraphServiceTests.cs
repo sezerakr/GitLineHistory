@@ -118,4 +118,15 @@ public class GraphServiceTests
         using var repo = TestRepo.Create();
         Assert.Empty(await NewService().GetPageAsync(repo.Root, true, 0, 100, default));
     }
+
+    [Fact]
+    public async Task Notes_and_other_internal_refs_are_not_listed()
+    {
+        using var repo = TestRepo.Create();
+        var s = BuildHistory(repo);
+        repo.Git("notes", "add", "-m", "a note", s.C1);
+        repo.Git("update-ref", "refs/original/refs/heads/main", s.C2);
+        var page = await NewService().GetPageAsync(repo.Root, allBranches: true, skip: 0, count: 100, default);
+        Assert.Equal(6, page.Count);
+    }
 }

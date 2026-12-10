@@ -32,6 +32,8 @@ namespace GitLineHistory.Core.Graph
     /// <summary>Pages of commits in topological order, with parents and ref decorations, for the commit graph.</summary>
     public sealed class GraphService
     {
+        internal static readonly string[] AllRefs = { "--branches", "--remotes", "--tags", "HEAD" };
+
         private readonly IGitRunner _git;
 
         public GraphService(IGitRunner git) => _git = git;
@@ -41,8 +43,8 @@ namespace GitLineHistory.Core.Graph
             var args = new List<string> { "log" };
             if (allBranches)
             {
-                args.Add("--exclude=refs/stash");
-                args.Add("--all");
+                // Branches, remote branches, tags and HEAD only: not the stash, notes or refs/original backups.
+                args.AddRange(AllRefs);
             }
             else
             {

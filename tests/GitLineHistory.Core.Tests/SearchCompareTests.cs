@@ -117,4 +117,23 @@ public class SearchCompareTests
         var ex = await Assert.ThrowsAsync<ArgumentException>(() => new CompareService(Runner()).CompareAsync(repo.Root, bad, "main", default));
         Assert.Contains("Unknown ref", ex.Message);
     }
+
+    [Fact]
+    public async Task Invalid_regex_is_reported_not_treated_as_no_match()
+    {
+        using var repo = TestRepo.Create();
+        Build(repo);
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
+            new SearchService(Runner()).SearchAsync(repo.Root, new SearchQuery(SearchMode.ChangesRegex, "Token[", false), 500, default));
+        Assert.Contains("Invalid search pattern", ex.Message);
+    }
+
+    [Fact]
+    public async Task Search_all_branches_skips_notes()
+    {
+        using var repo = TestRepo.Create();
+        var s = Build(repo);
+        repo.Git("notes", "add", "-m", "Fix -v flag parsing note", s.C1);
+        Assert.Equal(new[] { s.C2 }, await Search(repo, SearchMode.Message, "flag parsing", all: true));
+    }
 }

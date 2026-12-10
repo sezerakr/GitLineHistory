@@ -44,7 +44,7 @@ namespace GitLineHistory.Core.Search
             }
             else
             {
-                if (query.AllBranches) args.AddRange(new[] { "--exclude=refs/stash", "--all" });
+                if (query.AllBranches) args.AddRange(Graph.GraphService.AllRefs);
                 else args.Add("HEAD");
                 args.Add("--max-count=" + limit.ToString(CultureInfo.InvariantCulture));
                 args.Add(HistoryService.Format);
@@ -68,6 +68,8 @@ namespace GitLineHistory.Core.Search
             }
 
             var r = await _git.RunAsync(root, args, ct).ConfigureAwait(false);
+            if (!r.Success && r.StdErr.IndexOf("regex", StringComparison.OrdinalIgnoreCase) >= 0)
+                throw new ArgumentException("Invalid search pattern: " + r.StdErr.Trim().Replace("fatal: ", ""));
             return r.Success ? HistoryService.Parse(r.StdOut, "", _ => "") : Array.Empty<HistoryEntry>();
         }
     }
