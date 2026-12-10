@@ -16,7 +16,7 @@ namespace GitLineHistory.Vsix.Commands
             var commit = ctx?.BlameLine?.Commit;
             if (commit == null)
             {
-                await VS.StatusBar.ShowMessageAsync("Git Line History: no blame for this line.");
+                await VS.StatusBar.ShowMessageAsync(CoreServices.Explain("no blame for this line."));
                 return;
             }
             if (commit.IsUncommitted)

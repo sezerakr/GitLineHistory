@@ -171,7 +171,7 @@ namespace GitLineHistory.Vsix.UI
             var target = history == null || commits == null ? null : await HistoryTarget.ResolveAsync(ctx);
             if (target == null || history == null || commits == null)
             {
-                if (force) _title.Text = "This file isn't in a git repository.";
+                if (force) _title.Text = CoreServices.Instance.IsAvailable ? "This file isn't in a git repository." : CoreServices.MissingGitText;
                 return;
             }
             var repo = target.Repo;

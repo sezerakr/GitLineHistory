@@ -22,13 +22,14 @@ namespace GitLineHistory.Vsix.Services
     [PartCreationPolicy(CreationPolicy.Shared)]
     internal sealed class CoreServices
     {
-        private bool _warnedMissingGit;
+        private static bool _warnedMissingGit; // static: a second instance must not warn again
 
         [ImportingConstructor]
         public CoreServices()
         {
             _instance ??= this;
             FeatureRegistry.RegisterAll();
+            System.Threading.Tasks.Task.Run(TempCleanup.DeleteOldFiles).FileAndForget("GitLineHistory/TempCleanup"); // background, best effort
             Reload();
             GeneralOptions.Saved += _ =>
             {
@@ -61,6 +62,12 @@ namespace GitLineHistory.Vsix.Services
         private static readonly TimeSpan SlowTimeout = TimeSpan.FromSeconds(60);
 
         public bool IsAvailable => Runner != null;
+
+        public const string MissingGitText = "Git Line History: git was not found. Set its path in Tools → Options → Git Line History.";
+
+        /// <summary>The message for a feature that found nothing: explains a missing git instead of blaming the file.</summary>
+        public static string Explain(string message) =>
+            Instance.IsAvailable ? "Git Line History: " + message : MissingGitText;
 
         private void Reload()
         {
@@ -105,7 +112,7 @@ namespace GitLineHistory.Vsix.Services
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
                 var model = new InfoBarModel(
-                    "Git Line History: git was not found. Set its path in Tools → Options → Git Line History.",
+                    MissingGitText,
                     KnownMonikers.StatusWarning);
                 var bar = await VS.InfoBar.CreateAsync(model);
                 if (bar != null) await bar.TryShowInfoBarUIAsync();

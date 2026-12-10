@@ -16,7 +16,7 @@ namespace GitLineHistory.Vsix.Commands
             var repo = ctx?.Tracker.Repo;
             if (ctx == null || caret == null || repo == null)
             {
-                await VS.StatusBar.ShowMessageAsync("Git Line History: no blame for this line.");
+                await VS.StatusBar.ShowMessageAsync(CoreServices.Explain("no blame for this line."));
                 return;
             }
 

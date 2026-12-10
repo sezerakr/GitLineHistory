@@ -52,7 +52,7 @@ namespace GitLineHistory.Vsix.Commands
             var line = ctx?.BlameLine;
             if (root == null || line == null)
             {
-                await VS.StatusBar.ShowMessageAsync("Git Line History: no blame for this line yet.");
+                await VS.StatusBar.ShowMessageAsync(CoreServices.Explain("no blame for this line yet."));
                 return;
             }
             if (line.Commit.IsUncommitted)

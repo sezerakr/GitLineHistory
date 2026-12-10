@@ -63,7 +63,7 @@ namespace GitLineHistory.Vsix.UI
             var root = await RepoContext.CurrentRootAsync();
             if (root == null)
             {
-                await VS.StatusBar.ShowMessageAsync("Git Line History: open a file or solution in a git repository first.");
+                await VS.StatusBar.ShowMessageAsync(CoreServices.Explain("open a file or solution in a git repository first."));
                 return;
             }
             await ShowCommitAsync(root, null);

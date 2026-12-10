@@ -26,6 +26,12 @@ namespace GitLineHistory.Vsix.Services
                 ? ""
                 : await commits.GetFileAtAsync(repoRoot, sha, file.Path, default) ?? "";
 
+            if (IsBinary(left) || IsBinary(right))
+            {
+                await VS.StatusBar.ShowMessageAsync($"Git Line History: {Path.GetFileName(file.Path)} is a binary file; there's no text diff to show.");
+                return;
+            }
+
             var shortSha = Short(sha);
             var shortParent = parentSha == null ? "empty" : Short(parentSha);
             var fileName = Path.GetFileName(file.Path);
@@ -71,6 +77,12 @@ namespace GitLineHistory.Vsix.Services
             var left = leftRev == null || file.Kind == ChangeKind.Added || file.Kind == ChangeKind.Untracked
                 ? ""
                 : await commits.GetFileAtAsync(repoRoot, leftRev, file.OldPath ?? file.Path, default) ?? "";
+            var diskPathForCheck = Path.Combine(repoRoot, file.Path.Replace('/', Path.DirectorySeparatorChar));
+            if (IsBinary(left) || (File.Exists(diskPathForCheck) && FileLooksBinary(diskPathForCheck)))
+            {
+                await VS.StatusBar.ShowMessageAsync($"Git Line History: {Path.GetFileName(file.Path)} is a binary file; there's no text diff to show.");
+                return;
+            }
             var label = leftRev == null ? "empty" : Short(leftRev);
             var fileName = Path.GetFileName(file.Path);
             var folder = Path.Combine("working", Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -93,6 +105,22 @@ namespace GitLineHistory.Vsix.Services
                 file.Path,
                 null,
                 (uint)flags);
+        }
+
+        /// <summary>git's own test: a NUL character in the first 8000 characters means binary.</summary>
+        private static bool IsBinary(string content) => content.IndexOf('\0', 0, Math.Min(content.Length, 8000)) >= 0;
+
+        private static bool FileLooksBinary(string path)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var buffer = new byte[8000];
+                var read = stream.Read(buffer, 0, buffer.Length);
+                return Array.IndexOf(buffer, (byte)0, 0, read) >= 0;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         /// <summary>First 8 characters of a full SHA; branch and tag names are kept whole.</summary>
