@@ -96,6 +96,8 @@ namespace GitLineHistory.Vsix.UI
         private string? _comparedLeft;
         private string? _comparedRight;
         private int _searchVersion;
+        private CancellationTokenSource? _searchCts;
+        private CancellationTokenSource? _compareCts;
         private int _compareVersion;
 
         public SearchCompareControl()
@@ -250,15 +252,18 @@ namespace GitLineHistory.Vsix.UI
             var version = ++_searchVersion;
             _searchStatus.Text = "Searching…";
             _searchResults.Clear();
-            SearchAsync(search, root, query, version).FileAndForget("GitLineHistory/Search");
+            _searchCts?.Cancel();
+            _searchCts = new CancellationTokenSource();
+            SearchAsync(search, root, query, version, _searchCts.Token).FileAndForget("GitLineHistory/Search");
         }
 
-        private async Task SearchAsync(SearchService search, string root, SearchQuery query, int version)
+        private async Task SearchAsync(SearchService search, string root, SearchQuery query, int version, CancellationToken ct)
         {
             await TaskScheduler.Default;
             IReadOnlyList<HistoryEntry>? results = null;
             string? error = null;
-            try { results = await search.SearchAsync(root, query, SearchLimit, default); }
+            try { results = await search.SearchAsync(root, query, SearchLimit, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) { error = e.Message; }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (version != _searchVersion) return;
@@ -296,15 +301,18 @@ namespace GitLineHistory.Vsix.UI
             _files.Items.Clear();
             _onlyLeft.Clear();
             _onlyRight.Clear();
-            CompareAsync(compare, root, left, right, version).FileAndForget("GitLineHistory/Compare");
+            _compareCts?.Cancel();
+            _compareCts = new CancellationTokenSource();
+            CompareAsync(compare, root, left, right, version, _compareCts.Token).FileAndForget("GitLineHistory/Compare");
         }
 
-        private async Task CompareAsync(CompareService compare, string root, string left, string? right, int version)
+        private async Task CompareAsync(CompareService compare, string root, string left, string? right, int version, CancellationToken ct)
         {
             await TaskScheduler.Default;
             CompareResult? result = null;
             string? error = null;
-            try { result = await compare.CompareAsync(root, left, right, default); }
+            try { result = await compare.CompareAsync(root, left, right, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) { error = e.Message; }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (version != _compareVersion) return;

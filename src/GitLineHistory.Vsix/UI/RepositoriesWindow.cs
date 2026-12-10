@@ -40,8 +40,10 @@ namespace GitLineHistory.Vsix.UI
 
         internal static async Task ShowCurrentAsync()
         {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            // Becoming visible refreshes by itself; an already visible window is refreshed on request.
+            if (Control?.IsVisible == true) Control.Refresh();
             await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
-            Control?.Refresh();
         }
 
         [Guid(PaneGuid)]
@@ -57,6 +59,7 @@ namespace GitLineHistory.Vsix.UI
         private readonly TreeView _tree = new TreeView();
         private string? _root;
         private int _version;
+        private DateTime _loadedAt = DateTime.MinValue;
 
         public RepositoriesControl()
         {
@@ -80,7 +83,11 @@ namespace GitLineHistory.Vsix.UI
                 if (e.Key == Key.Enter && _tree.SelectedItem is TreeViewItem { Tag: Node { Activate: { } run } }) run();
             };
 
-            IsVisibleChanged += (_, _) => { if (IsVisible) Refresh(); };
+            IsVisibleChanged += (_, _) =>
+            {
+                // Switching tabs shouldn't rebuild a big tree every time; refresh when stale.
+                if (IsVisible && DateTime.UtcNow - _loadedAt > TimeSpan.FromSeconds(30)) Refresh();
+            };
             EditorActivity.Changed += (_, _) =>
             {
                 if (IsVisible) CheckRepoChangedAsync().FileAndForget("GitLineHistory/ReposFollow");
@@ -155,44 +162,63 @@ namespace GitLineHistory.Vsix.UI
                 _header.ToolTip = null;
             }
 
+            _loadedAt = DateTime.UtcNow;
             var expanded = new HashSet<string>(_tree.Items.OfType<TreeViewItem>().Where(i => i.IsExpanded).Select(i => i.Header?.ToString()?.Split(' ')[0] ?? ""));
             _tree.Items.Clear();
             var now = DateTimeOffset.Now;
 
             var local = branches.Where(b => !b.IsRemote).OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            var branchesItem = Group("Branches", local.Count, expanded, defaultExpanded: true);
-            foreach (var b in local) branchesItem.Items.Add(BranchItem(root, b, now));
+            Group("Branches", local.Count, expanded, g => { foreach (var b in local) g.Items.Add(BranchItem(root, b, now)); }, defaultExpanded: true);
 
-            var remoteItem = Group("Remote", branches.Count(b => b.IsRemote), expanded);
-            foreach (var g in branches.Where(b => b.IsRemote).GroupBy(b => b.Name.Split('/')[0]).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            Group("Remote", branches.Count(b => b.IsRemote), expanded, item =>
             {
-                var remote = new TreeViewItem { Header = $"{g.Key} ({g.Count()})" };
-                foreach (var b in g.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)) remote.Items.Add(BranchItem(root, b, now));
-                remoteItem.Items.Add(remote);
-            }
+                foreach (var g in branches.Where(b => b.IsRemote).GroupBy(b => b.Name.Split('/')[0]).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    var list = g.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+                    var remote = new TreeViewItem { Header = $"{g.Key} ({list.Count})" };
+                    Lazy(remote, r => { foreach (var b in list) r.Items.Add(BranchItem(root, b, now)); });
+                    item.Items.Add(remote);
+                }
+            });
 
-            var tagsItem = Group("Tags", tags.Count, expanded);
-            foreach (var t in tags) tagsItem.Items.Add(TagItem(root, t, now));
+            Group("Tags", tags.Count, expanded, g => { foreach (var t in tags) g.Items.Add(TagItem(root, t, now)); });
 
-            var stashItem = Group("Stashes", stashes.Count, expanded);
-            foreach (var s in stashes) stashItem.Items.Add(StashItem(root, s, now));
+            Group("Stashes", stashes.Count, expanded, g => { foreach (var s in stashes) g.Items.Add(StashItem(root, s, now)); });
 
-            var peopleItem = Group("Contributors", people.Count, expanded);
-            foreach (var p in people) peopleItem.Items.Add(ContributorItem(root, p));
+            Group("Contributors", people.Count, expanded, g => { foreach (var p in people) g.Items.Add(ContributorItem(root, p)); });
 
-            var worktreeItem = Group("Worktrees", worktrees.Count, expanded);
-            foreach (var w in worktrees) worktreeItem.Items.Add(WorktreeItem(w));
+            Group("Worktrees", worktrees.Count, expanded, g => { foreach (var w in worktrees) g.Items.Add(WorktreeItem(w)); });
 
-            var remotesItem = Group("Remotes", remotes.Count, expanded);
-            foreach (var r in remotes) remotesItem.Items.Add(Item(r, "Remote " + r + " (its URL is not shown)", new Node { Menu = { ("Copy name", () => ClipboardHelper.TrySetText(r)) } }));
+            Group("Remotes", remotes.Count, expanded, g =>
+            {
+                foreach (var r in remotes) g.Items.Add(Item(r, "Remote " + r + " (its URL is not shown)", new Node { Menu = { ("Copy name", () => ClipboardHelper.TrySetText(r)) } }));
+            });
         }
 
-        private TreeViewItem Group(string name, int count, HashSet<string> expanded, bool defaultExpanded = false)
+        /// <summary>Adds a top-level group whose children are built the first time it is expanded.</summary>
+        private void Group(string name, int count, HashSet<string> expanded, Action<TreeViewItem> fill, bool defaultExpanded = false)
         {
-            var item = new TreeViewItem { Header = $"{name} ({count})", FontWeight = FontWeights.SemiBold, IsExpanded = expanded.Count == 0 ? defaultExpanded : expanded.Contains(name) };
+            var item = new TreeViewItem { Header = $"{name} ({count})", FontWeight = FontWeights.SemiBold };
             item.Selected += (_, e) => e.Handled = true;
+            if (count > 0) Lazy(item, fill);
+            item.IsExpanded = count > 0 && (expanded.Count == 0 ? defaultExpanded : expanded.Contains(name));
             _tree.Items.Add(item);
-            return item;
+        }
+
+        /// <summary>Builds <paramref name="item"/>'s children on first expansion, so large ref lists cost nothing until opened.</summary>
+        private static void Lazy(TreeViewItem item, Action<TreeViewItem> fill)
+        {
+            item.Items.Add(new TreeViewItem { Header = "Loading…" });
+            var filled = false;
+            void Fill()
+            {
+                if (filled) return;
+                filled = true;
+                item.Items.Clear();
+                fill(item);
+            }
+            item.Expanded += (_, e) => { if (e.OriginalSource == item) Fill(); };
+            if (item.IsExpanded) Fill();
         }
 
         private static string Track(BranchInfo b) =>

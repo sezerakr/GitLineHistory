@@ -128,6 +128,7 @@ namespace GitLineHistory.Vsix.UI
         private bool _hasMore;
         private bool _loading;
         private Task _inflight = Task.CompletedTask;
+        private bool _quietSelection;
         private int _loadVersion;
         private bool _dirty;
         private FileSystemWatcher? _watcher;
@@ -178,14 +179,21 @@ namespace GitLineHistory.Vsix.UI
             _refreshDelay.Tick += (_, _) =>
             {
                 _refreshDelay.Stop();
-                if (IsVisible) Reload();
+                if (IsVisible) Reload(selectSha: (_list.SelectedItem as GraphItem)?.Commit.Sha, quiet: true);
                 else _dirty = true;
             };
             IsVisibleChanged += (_, _) =>
             {
                 if (!IsVisible) return;
                 if (_root == null) OpenCurrentAsync().FileAndForget("GitLineHistory/GraphOpen");
-                else if (_dirty) Reload();
+                else if (_dirty) Reload(selectSha: (_list.SelectedItem as GraphItem)?.Commit.Sha, quiet: true);
+            };
+
+            // Saving a file can add or remove the "Uncommitted changes" row; git's index isn't watched
+            // because running git status rewrites it, which would loop.
+            VS.Events.DocumentEvents.Saved += path =>
+            {
+                if (_root != null && path != null && path.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) Poke();
             };
         }
 
@@ -209,7 +217,7 @@ namespace GitLineHistory.Vsix.UI
 
         private void Reload() => Reload(selectSha: (_list.SelectedItem as GraphItem)?.Commit.Sha);
 
-        private void Reload(string? selectSha)
+        private void Reload(string? selectSha, bool quiet = false)
         {
             if (_root == null) return;
             _dirty = false;
@@ -221,7 +229,7 @@ namespace GitLineHistory.Vsix.UI
             var load = LoadFirstAsync(_root, _allBranches.IsChecked == true, version);
             _inflight = load;
             load.FileAndForget("GitLineHistory/GraphLoad");
-            if (selectSha != null) SelectAsync(selectSha).FileAndForget("GitLineHistory/GraphSelect");
+            if (selectSha != null) SelectAsync(selectSha, quiet).FileAndForget("GitLineHistory/GraphSelect");
         }
 
         private async Task LoadFirstAsync(string root, bool all, int version)
@@ -339,7 +347,8 @@ namespace GitLineHistory.Vsix.UI
             _status.Text = $"{Path.GetFileName(_root?.TrimEnd('\\', '/'))} — {count} commit{(count == 1 ? "" : "s")}{(_hasMore ? " (scroll for more)" : "")}";
         }
 
-        private async Task SelectAsync(string sha)
+        /// <param name="quiet">Restore the selection after a refresh without moving Inspect away from what it shows.</param>
+        private async Task SelectAsync(string sha, bool quiet = false)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             await WaitIdleAsync();
@@ -367,7 +376,9 @@ namespace GitLineHistory.Vsix.UI
                 var item = _items.FirstOrDefault(i => !i.IsWorking && i.Commit.Sha.StartsWith(sha, StringComparison.OrdinalIgnoreCase));
                 if (item != null)
                 {
-                    _list.SelectedItem = item;
+                    _quietSelection = quiet;
+                    try { _list.SelectedItem = item; }
+                    finally { _quietSelection = false; }
                     _list.ScrollIntoView(item);
                     return;
                 }
@@ -403,6 +414,7 @@ namespace GitLineHistory.Vsix.UI
 
         private void OnSelected(bool activate)
         {
+            if (_quietSelection) return;
             if (_root == null || _list.SelectedItem is not GraphItem item) return;
             if (item.IsWorking) Navigator.ShowWorkingChanges(_root);
             else Navigator.ShowInInspect(_root, item.Commit.Sha, activate);
@@ -566,9 +578,16 @@ namespace GitLineHistory.Vsix.UI
         {
             if (Item is not { } item) return;
             var h = ActualHeight > 0 ? ActualHeight : RowHeight;
-            var mid = h / 2;
-            // Lines extend a little past the cell so rows join without gaps.
+            // Lines extend a little past the cell so rows join without gaps, but never into the next column.
             const double over = 2;
+            dc.PushClip(new RectangleGeometry(new Rect(0, -over - 1, Math.Max(0, ActualWidth), h + 2 * over + 2)));
+            try { Draw(dc, item, h, over); }
+            finally { dc.Pop(); }
+        }
+
+        private void Draw(DrawingContext dc, GraphItem item, double h, double over)
+        {
+            var mid = h / 2;
             foreach (var s in item.Row.Segments)
             {
                 var pen = Palette.Pen(Palette.Get(s.Color), 1.6);

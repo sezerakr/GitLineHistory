@@ -125,7 +125,12 @@ namespace GitLineHistory.Vsix.UI
                 ToggleButton? button = null;
                 button = Ui.Toggle(label, days == 0, on =>
                 {
-                    if (!on) return;
+                    if (!on)
+                    {
+                        // Clicking the active range again keeps it: one range is always chosen.
+                        if (!_ranges.Any(r => r.IsChecked == true)) button!.IsChecked = true;
+                        return;
+                    }
                     foreach (var other in _ranges) if (other != button) other.IsChecked = false;
                     _chart.Range = days == 0 ? (TimeSpan?)null : TimeSpan.FromDays(days);
                     UpdateSummary();
@@ -216,7 +221,7 @@ namespace GitLineHistory.Vsix.UI
                 _summary.Text = _chart.Points.Count == 0 ? "No commits." : "No commits in this period.";
                 return;
             }
-            var authors = visible.Select(p => p.AuthorEmail.ToLowerInvariant()).Distinct().Count();
+            var authors = visible.Select(p => p.AuthorEmail.Length > 0 ? p.AuthorEmail.ToLowerInvariant() : "name:" + p.AuthorName).Distinct().Count();
             _summary.Text = string.Format(CultureInfo.CurrentCulture,
                 "{0} commit{1} by {2} author{3}, +{4} −{5} lines. Click a bubble to inspect, double-click for its diff.",
                 visible.Count, visible.Count == 1 ? "" : "s", authors, authors == 1 ? "" : "s",

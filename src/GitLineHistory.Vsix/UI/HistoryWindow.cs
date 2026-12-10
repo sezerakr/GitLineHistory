@@ -14,6 +14,7 @@ using GitLineHistory.Core.History;
 using GitLineHistory.Vsix.Services;
 using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Threading;
 
 namespace GitLineHistory.Vsix.UI
@@ -102,6 +103,7 @@ namespace GitLineHistory.Vsix.UI
         private readonly CommitList _list = new CommitList();
         private readonly DispatcherTimer _lineDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         private string? _key;
+        private string? _loadedTitle;
         private CancellationTokenSource? _cts;
 
         public FollowHistoryControl(bool lineMode)
@@ -110,7 +112,11 @@ namespace GitLineHistory.Vsix.UI
             Ui.ThemeRoot(this);
             _follow = Ui.Toggle("Follow editor", true, on => { if (on) Refresh(); }, lineMode ? "Show the history of the caret line or selection as it changes" : "Show the history of the active file");
             _pin = Ui.Toggle("Pin", false, on => { if (!on) Refresh(); }, "Keep showing this history");
-            _filter.TextChanged += (_, _) => _list.SetFilter(_filter.Text);
+            _filter.TextChanged += (_, _) =>
+            {
+                _list.SetFilter(_filter.Text);
+                UpdateTitle();
+            };
 
             var dock = new DockPanel { Margin = new Thickness(8) };
             var toolbar = Ui.Toolbar(_follow, _pin, Ui.Button("Refresh", () => Refresh(force: true)), Ui.Text("Filter:", muted: true), _filter);
@@ -183,7 +189,11 @@ namespace GitLineHistory.Vsix.UI
             if (view.IsClosed) return;
             var (start, end) = ActiveBlame.SelectedLines(ctx);
             var snapshot = ctx.DocLine.Snapshot;
-            var lineKey = $"{repo.Root}|{repo.RelativePath}|{revision}|{start}|{end}|{snapshot.Version.VersionNumber}";
+            // Reload when the lines or their text change, not on every edit elsewhere in the file.
+            var selectedText = snapshot.GetText(Span.FromBounds(
+                snapshot.GetLineFromLineNumber(Math.Min(start, snapshot.LineCount) - 1).Start,
+                snapshot.GetLineFromLineNumber(Math.Min(end, snapshot.LineCount) - 1).End));
+            var lineKey = $"{repo.Root}|{repo.RelativePath}|{revision}|{start}|{end}|{selectedText.GetHashCode()}|{selectedText.Length}";
             if (!force && lineKey == _key) return;
             _key = lineKey;
             var label = start == end ? $"line {start}" : $"lines {start}–{end}";
@@ -203,10 +213,22 @@ namespace GitLineHistory.Vsix.UI
             });
         }
 
+        /// <summary>"file — 12 commits", or "file — 3 of 12 commits match the filter".</summary>
+        private void UpdateTitle()
+        {
+            if (_loadedTitle == null) return;
+            var total = _list.Count;
+            var noun = $"commit{(total == 1 ? "" : "s")}";
+            _title.Text = _filter.Text.Trim().Length == 0
+                ? $"{_loadedTitle} — {total} {noun}"
+                : $"{_loadedTitle} — {_list.VisibleCount} of {total} {noun} match the filter";
+        }
+
         private void Load(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
         {
             _cts?.Cancel();
             var cts = _cts = new CancellationTokenSource();
+            _loadedTitle = null;
             _title.Text = $"{title} — loading…";
             LoadAsync(repo, title, load, cts.Token).FileAndForget("GitLineHistory/FollowHistory");
         }
@@ -228,7 +250,8 @@ namespace GitLineHistory.Vsix.UI
                 return;
             }
             _list.SetEntries(repo.Root, entries);
-            _title.Text = $"{title} — {entries.Count} commit{(entries.Count == 1 ? "" : "s")}";
+            _loadedTitle = title;
+            UpdateTitle();
         }
     }
 }
