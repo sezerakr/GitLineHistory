@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # superpowers scratch
 .superpowers/
+
+# design notes and plans (kept local)
+docs/superpowers/
