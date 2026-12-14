@@ -82,3 +82,7 @@ dotnet test tests/GitLineHistory.Core.Tests
 The package is written to `src/GitLineHistory.Vsix/bin/Release/net48/GitLineHistory.Vsix.vsix`. Double-click it to install.
 
 A Debug build also deploys the extension into the experimental instance: run `devenv.exe /rootsuffix Exp` to try it without installing.
+
+## License
+
+[MIT](LICENSE)
