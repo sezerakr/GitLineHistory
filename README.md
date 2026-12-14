@@ -2,6 +2,14 @@
 
 GitLens-style blame, history, commit graph and repository views inside Visual Studio 2026 (also installs in Visual Studio 2022 17.14+), with links to GitLab.
 
+## Install
+
+1. Download the latest `GitLineHistory-<version>.vsix` from [Releases](https://github.com/sezerakr/GitLineHistory/releases/latest).
+2. Close Visual Studio, double-click the `.vsix` and click **Install**.
+3. Open a file in a git repository: blame appears at the end of the caret line. More windows are under **View → Git Line History**.
+
+Requirements: Visual Studio 2026, or 2022 version 17.14 or later (x64 or Arm64), and [Git for Windows](https://git-scm.com/download/win) on `PATH` (or set its path in the options).
+
 ## Features
 
 | Feature | How to use it |
