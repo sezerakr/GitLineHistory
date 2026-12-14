@@ -7,7 +7,7 @@ namespace GitLineHistory.Vsix
         public const string Id = "GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986";
         public const string Name = "Git Line History";
         public const string Description = "GitLens-style blame, Inspect, file and line history, visual file history, commit graph, search & compare and repository views, with GitLab links.";
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
     }
 
     /// <summary>Mirrors the GuidSymbols in VSCommandTable.vsct.</summary>

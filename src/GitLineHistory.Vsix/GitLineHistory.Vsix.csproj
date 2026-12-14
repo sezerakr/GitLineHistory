@@ -41,6 +41,7 @@
   <ItemGroup>
     <None Include="source.extension.vsixmanifest" SubType="Designer" />
     <Content Include="Resources\icon.png" IncludeInVSIX="true" />
+    <Content Include="..\..\LICENSE" Link="LICENSE" IncludeInVSIX="true" />
     <VSCTCompile Include="VSCommandTable.vsct" ResourceName="Menus.ctmenu" />
   </ItemGroup>
 

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986" Version="0.2.1" Language="en-US" Publisher="GitLineHistory" />
+    <Identity Id="GitLineHistory.f0d44311-9b47-4ae2-bd42-4643950cf986" Version="0.2.2" Language="en-US" Publisher="GitLineHistory" />
     <DisplayName>Git Line History</DisplayName>
     <Description xml:space="preserve">GitLens-style blame, Inspect, file and line history, visual file history, commit graph, search &amp; compare and repository views, with GitLab links.</Description>
+    <License>LICENSE</License>
     <Icon>Resources\icon.png</Icon>
     <PreviewImage>Resources\icon.png</PreviewImage>
     <Tags>git;blame;history;gitlab</Tags>
