@@ -102,19 +102,19 @@ namespace GitLineHistory.Vsix.UI
             Ui.ThemeList(_message);
             Ui.ThemeList(_files);
 
-            _follow = Ui.Toggle("Follow caret", true, on => { if (on) FollowCaret(); }, "Show the commit of the line under the caret as it moves");
-            _pin = Ui.Toggle("Pin", false, on => { if (!on) FollowCaret(); }, "Keep showing this commit");
+            (_follow, _pin) = Ui.FollowAndPin("Follow the caret: show the commit of the line under the caret as it moves", "Pin: keep showing this commit", FollowCaret);
+            _source.Margin = new Thickness(8, 0, 0, 0);
 
-            var grid = new Grid { Margin = new Thickness(8) };
+            var grid = new Grid { Margin = new Thickness(10, 8, 10, 6) };
             for (var i = 0; i < 6; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions[5].Height = new GridLength(1, GridUnitType.Star);
-            Add(grid, Ui.Toolbar(_follow, _pin, Ui.Button("Refresh", Refresh), _source), 0);
+
             Add(grid, _header, 1);
             Add(grid, _links, 2);
             Add(grid, _message, 3);
             Add(grid, _filesLabel, 4);
             Add(grid, _files, 5);
-            Content = grid;
+            Content = Ui.Frame(Ui.Toolbar(_follow, _pin, Ui.IconButton(KnownMonikers.Refresh, "Refresh", Refresh), _source), grid);
 
             _header.Text = Hint;
             _message.Visibility = Visibility.Collapsed;

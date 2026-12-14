@@ -31,6 +31,7 @@ namespace GitLineHistory.Vsix.UI
 
         internal static VisualHistoryControl? Control { get; private set; }
         private static bool _pendingRefresh;
+        private static string? _pendingPath;
 
         public override string GetTitle(int toolWindowId) => "Git Visual File History";
 
@@ -39,9 +40,20 @@ namespace GitLineHistory.Vsix.UI
         public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
             Control = new VisualHistoryControl();
-            if (_pendingRefresh) Control.Refresh(unpin: true);
+            if (_pendingPath != null) Control.ShowFile(_pendingPath);
+            else if (_pendingRefresh) Control.Refresh(unpin: true);
             _pendingRefresh = false;
+            _pendingPath = null;
             return Task.FromResult<FrameworkElement>(Control);
+        }
+
+        /// <summary>Shows a file chosen outside the editor (Solution Explorer), pinned to it.</summary>
+        internal static async Task ShowFileAsync(string path)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (Control != null) Control.ShowFile(path);
+            else _pendingPath = path;
+            await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
         }
 
         internal static async Task ShowForActiveAsync()
@@ -116,10 +128,9 @@ namespace GitLineHistory.Vsix.UI
         public VisualHistoryControl()
         {
             Ui.ThemeRoot(this);
-            _follow = Ui.Toggle("Follow editor", true, on => { if (on) Refresh(); }, "Show the active file");
-            _pin = Ui.Toggle("Pin", false, on => { if (!on) Refresh(); }, "Keep showing this file");
+            (_follow, _pin) = Ui.FollowAndPin("Follow the editor: show the active file", "Pin: keep showing this file", () => Refresh());
 
-            var items = new List<UIElement> { _follow, _pin, Ui.Button("Refresh", () => Refresh(force: true)) };
+            var items = new List<UIElement> { _follow, _pin, Ui.IconButton(KnownMonikers.Refresh, "Refresh", () => Refresh(force: true)), Ui.ToolbarSeparator() };
             foreach (var (label, days) in new[] { ("All", 0), ("1 year", 365), ("6 months", 182), ("3 months", 91), ("1 month", 30) })
             {
                 ToggleButton? button = null;
@@ -138,19 +149,12 @@ namespace GitLineHistory.Vsix.UI
                 _ranges.Add(button);
                 items.Add(button);
             }
-            ((FrameworkElement)items[3]).Margin = new Thickness(18, 0, 6, 0);
-
-            var dock = new DockPanel { Margin = new Thickness(8) };
             var toolbar = Ui.Toolbar(items.ToArray());
-            DockPanel.SetDock(toolbar, Dock.Top);
-            DockPanel.SetDock(_title, Dock.Top);
-            DockPanel.SetDock(_summary, Dock.Top);
-            dock.Children.Add(toolbar);
-            dock.Children.Add(_title);
-            dock.Children.Add(_summary);
-            dock.Children.Add(_chart);
-            Content = dock;
-            _title.Text = "Open a file under git to see when and by whom it changed.";
+            _title.Margin = new Thickness(10, 8, 10, 0);
+            _summary.Margin = new Thickness(10, 2, 10, 4);
+            _chart.Margin = new Thickness(6, 4, 6, 6);
+            Content = Ui.Frame(toolbar, _chart, _title, _summary);
+            _title.Text = "Open a file under git, or right-click one in Solution Explorer, to see when and by whom it changed.";
             _summary.Text = "Bubble size = lines changed. Click a bubble to inspect the commit, double-click to open its diff.";
 
             _chart.PointClicked += p => { if (_repo != null) Navigator.ShowInInspect(_repo.Root, p.Sha); };
@@ -172,6 +176,39 @@ namespace GitLineHistory.Vsix.UI
                 force = true;
             }
             RefreshAsync(force).FileAndForget("GitLineHistory/VisualRefresh");
+        }
+
+        /// <summary>Shows <paramref name="path"/>, pinned so the editor doesn't replace it.</summary>
+        public void ShowFile(string path)
+        {
+            _pin.IsChecked = true;
+            ShowFileAsync(path).FileAndForget("GitLineHistory/VisualShowFile");
+        }
+
+        private async Task ShowFileAsync(string path)
+        {
+            var service = CoreServices.Instance.VisualHistory;
+            var repos = CoreServices.Instance.Repos;
+            if (service == null || repos == null)
+            {
+                _title.Text = CoreServices.MissingGitText;
+                return;
+            }
+            await TaskScheduler.Default;
+            var repo = await repos.FindAsync(path, default);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (repo == null)
+            {
+                _title.Text = $"{Path.GetFileName(path)} isn't in a git repository.";
+                return;
+            }
+            _key = repo.Root + "|" + repo.RelativePath;
+            _repo = repo;
+            _cts?.Cancel();
+            var cts = _cts = new CancellationTokenSource();
+            var name = Path.GetFileName(repo.RelativePath);
+            _title.Text = $"{name} — loading…";
+            await LoadAsync(service, repo, name, cts.Token);
         }
 
         private async Task RefreshAsync(bool force)

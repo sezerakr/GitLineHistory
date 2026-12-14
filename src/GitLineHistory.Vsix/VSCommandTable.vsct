@@ -18,6 +18,12 @@
           <ButtonText>Git Line History</ButtonText>
         </Strings>
       </Menu>
+      <Menu guid="guidGitLineHistoryCmdSet" id="SolutionItemMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidGitLineHistoryCmdSet" id="SolutionItemGroup" />
+        <Strings>
+          <ButtonText>Git Line History</ButtonText>
+        </Strings>
+      </Menu>
     </Menus>
 
     <Groups>
@@ -35,6 +41,12 @@
       </Group>
       <Group guid="guidGitLineHistoryCmdSet" id="ViewSubGroup" priority="0x0100">
         <Parent guid="guidGitLineHistoryCmdSet" id="ViewSubMenu" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="SolutionItemGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
+      </Group>
+      <Group guid="guidGitLineHistoryCmdSet" id="SolutionItemSubGroup" priority="0x0100">
+        <Parent guid="guidGitLineHistoryCmdSet" id="SolutionItemMenu" />
       </Group>
     </Groups>
 
@@ -195,6 +207,26 @@
           <LocCanonicalName>.GitLineHistory.OpenRepositories</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="SolutionFileHistory" priority="0x0100" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="SolutionItemSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="History" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>File History</ButtonText>
+          <CanonicalName>.GitLineHistory.SolutionFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.SolutionFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidGitLineHistoryCmdSet" id="SolutionVisualFileHistory" priority="0x0101" type="Button">
+        <Parent guid="guidGitLineHistoryCmdSet" id="SolutionItemSubGroup" />
+        <Icon guid="ImageCatalogGuid" id="LineChart" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Visual File History</ButtonText>
+          <CanonicalName>.GitLineHistory.SolutionVisualFileHistory</CanonicalName>
+          <LocCanonicalName>.GitLineHistory.SolutionVisualFileHistory</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -248,6 +280,11 @@
       <IDSymbol name="OpenCommitGraph" value="0x0204" />
       <IDSymbol name="OpenSearchCompare" value="0x0205" />
       <IDSymbol name="OpenRepositories" value="0x0206" />
+      <IDSymbol name="SolutionItemGroup" value="0x1020" />
+      <IDSymbol name="SolutionItemMenu" value="0x1021" />
+      <IDSymbol name="SolutionItemSubGroup" value="0x1022" />
+      <IDSymbol name="SolutionFileHistory" value="0x0300" />
+      <IDSymbol name="SolutionVisualFileHistory" value="0x0301" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

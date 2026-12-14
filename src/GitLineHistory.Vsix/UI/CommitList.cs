@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using Community.VisualStudio.Toolkit;
-using GitLineHistory.Core.Formatting;
 using GitLineHistory.Core.Git;
 using GitLineHistory.Core.History;
 using GitLineHistory.Vsix.Services;
@@ -16,49 +16,41 @@ using Microsoft.VisualStudio.Threading;
 
 namespace GitLineHistory.Vsix.UI
 {
-    internal sealed class HistoryRow
-    {
-        public HistoryRow(HistoryEntry e, DateTimeOffset now)
-        {
-            Entry = e;
-            ShortSha = DiffOpener.Short(e.Sha);
-            Date = RelativeDate.Format(e.AuthorTime, now);
-            DateTooltip = BlameText.Absolute(e.AuthorTime);
-        }
-
-        public HistoryEntry Entry { get; }
-        public string ShortSha { get; }
-        public string Subject => Entry.Subject;
-        public string Author => Entry.AuthorName;
-        public string Date { get; }
-        public string DateTooltip { get; }
-    }
-
-    /// <summary>A list of commits (history, search or compare results) with the shared commit actions.</summary>
+    /// <summary>
+    /// GitLens-style list of commits (history, search or compare results): one row per commit with avatar,
+    /// subject and "author, 3 days ago"; expanding a commit lists the files it changed. Shared commit actions
+    /// are on the right-click menu.
+    /// </summary>
     internal sealed class CommitList : UserControl
     {
-        private readonly ListView _list = new ListView();
-        private List<HistoryRow> _all = new List<HistoryRow>();
+        private readonly ListBox _list = new ListBox();
+        private readonly ObservableCollection<object> _rows = new ObservableCollection<object>();
+        private List<CommitNode> _all = new List<CommitNode>();
+        private CommitNode? _working;
         private string _filter = "";
+        private int _version;
 
         public CommitList()
         {
             Ui.ThemeList(_list);
-            var grid = new GridView();
-            grid.Columns.Add(Column("Commit", nameof(HistoryRow.ShortSha), 80));
-            grid.Columns.Add(Column("Subject", nameof(HistoryRow.Subject), 380));
-            grid.Columns.Add(Column("Author", nameof(HistoryRow.Author), 140));
-            grid.Columns.Add(Column("Date", nameof(HistoryRow.Date), 110));
-            _list.View = grid;
+            _list.ItemsSource = _rows;
             _list.SelectionMode = SelectionMode.Single;
+            VirtualizingPanel.SetScrollUnit(_list, ScrollUnit.Pixel);
             _list.SelectionChanged += (_, _) =>
             {
-                var entry = Selected;
-                if (entry != null && Root != null && InspectOnSelect) Navigator.ShowInInspect(Root, entry.Sha);
-                SelectedEntryChanged?.Invoke(this, entry);
+                if (Root != null && InspectOnSelect)
+                {
+                    if (SelectedNode is { IsWorking: true }) Navigator.ShowWorkingChanges(Root);
+                    else if (Selected is { } entry) Navigator.ShowInInspect(Root, entry.Sha);
+                }
+                SelectedEntryChanged?.Invoke(this, Selected);
             };
-            _list.MouseDoubleClick += (_, e) => { if (e.ChangedButton == MouseButton.Left) Activate(); };
-            _list.KeyDown += (_, e) => { if (e.Key == Key.Enter) Activate(); };
+            _list.MouseDoubleClick += (_, e) =>
+            {
+                if (e.ChangedButton != MouseButton.Left || IsOnChevron(e.OriginalSource as DependencyObject)) return;
+                Activate();
+            };
+            _list.PreviewKeyDown += OnKeyDown;
             _list.ContextMenu = BuildMenu();
             Content = _list;
         }
@@ -71,43 +63,192 @@ namespace GitLineHistory.Vsix.UI
 
         public event EventHandler<HistoryEntry?>? SelectedEntryChanged;
 
-        public HistoryEntry? Selected => (_list.SelectedItem as HistoryRow)?.Entry;
+        /// <summary>The selected commit, or the commit of the selected file row.</summary>
+        public HistoryEntry? Selected => SelectedNode?.Entry;
 
         public int Count => _all.Count;
 
-        public int VisibleCount => _list.Items.Count;
+        public int VisibleCount => _rows.OfType<CommitNode>().Count(n => !n.IsWorking);
 
-        public void SetEntries(string? root, IReadOnlyList<HistoryEntry> entries)
+        private CommitNode? SelectedNode => _list.SelectedItem switch
         {
+            CommitNode c => c,
+            FileNode { Parent: { } p } => p,
+            MessageNode m => m.Parent,
+            _ => null,
+        };
+
+        public void SetEntries(string? root, IReadOnlyList<HistoryEntry> entries, ChangedFile? workingFile = null)
+        {
+            _version++;
             Root = root;
             var now = DateTimeOffset.Now;
-            _all = entries.Select(e => new HistoryRow(e, now)).ToList();
-            ApplyFilter();
+            foreach (var old in _all) old.PropertyChanged -= OnNodeChanged;
+            _all = entries.Select(e => new CommitNode(e, now)).ToList();
+            foreach (var node in _all) node.PropertyChanged += OnNodeChanged;
+            _working = workingFile == null ? null : new CommitNode(workingFile);
+            Rebuild();
         }
 
         public void Clear() => SetEntries(null, Array.Empty<HistoryEntry>());
 
-        /// <summary>Keeps rows whose subject, author or SHA contains <paramref name="text"/>.</summary>
+        /// <summary>Keeps commits whose subject, author or SHA contains <paramref name="text"/>.</summary>
         public void SetFilter(string text)
         {
             _filter = text?.Trim() ?? "";
-            ApplyFilter();
+            Rebuild();
         }
 
-        private void ApplyFilter()
+        private void Rebuild()
         {
-            _list.ItemsSource = _filter.Length == 0
-                ? _all
-                : _all.Where(r => Contains(r.Subject) || Contains(r.Author) || r.Entry.Sha.StartsWith(_filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            var selected = _list.SelectedItem;
+            _rows.Clear();
+            if (_working != null && _filter.Length == 0) _rows.Add(_working);
+            foreach (var node in _all.Where(Matches))
+            {
+                _rows.Add(node);
+                if (node.IsExpanded) AddChildren(node, _rows.Count);
+            }
+            if (selected != null && _rows.Contains(selected)) _list.SelectedItem = selected;
+        }
+
+        private bool Matches(CommitNode n)
+        {
+            if (_filter.Length == 0 || n.Entry is not { } e) return true;
+            return Contains(e.Subject) || Contains(e.AuthorName) || e.Sha.StartsWith(_filter, StringComparison.OrdinalIgnoreCase);
         }
 
         private bool Contains(string s) => s.IndexOf(_filter, StringComparison.CurrentCultureIgnoreCase) >= 0;
 
+        private void OnNodeChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(CommitNode.IsExpanded) || sender is not CommitNode node) return;
+            var index = _rows.IndexOf(node);
+            if (index < 0) return;
+            if (node.IsExpanded)
+            {
+                AddChildren(node, index + 1);
+                if (node.Files == null) LoadFilesAsync(node, _version).FileAndForget("GitLineHistory/CommitFiles");
+            }
+            else
+            {
+                RemoveChildren(node);
+            }
+        }
+
+        private void AddChildren(CommitNode node, int at)
+        {
+            if (node.Files == null)
+            {
+                _rows.Insert(at, new MessageNode(node, "Loading…"));
+                return;
+            }
+            if (node.Files.Count == 0)
+            {
+                _rows.Insert(at, new MessageNode(node, "No file changes."));
+                return;
+            }
+            foreach (var f in node.Files) _rows.Insert(at++, f);
+        }
+
+        private void RemoveChildren(CommitNode node)
+        {
+            var index = _rows.IndexOf(node);
+            if (index < 0) return;
+            while (index + 1 < _rows.Count && IsChildOf(_rows[index + 1], node)) _rows.RemoveAt(index + 1);
+        }
+
+        private static bool IsChildOf(object row, CommitNode node) =>
+            (row is FileNode f && f.Parent == node) || (row is MessageNode m && m.Parent == node);
+
+        private async Task LoadFilesAsync(CommitNode node, int version)
+        {
+            var root = Root;
+            var commits = CoreServices.Instance.Commits;
+            if (root == null || commits == null || node.Entry is not { } entry) return;
+            await TaskScheduler.Default;
+            CommitDetails? details = null;
+            string? error = null;
+            try { details = await commits.GetAsync(root, entry.Sha, default); }
+            catch (Exception e) { error = e.Message; }
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (version != _version) return;
+            if (details == null)
+            {
+                RemoveChildren(node);
+                var at = _rows.IndexOf(node);
+                if (at >= 0 && node.IsExpanded) _rows.Insert(at + 1, new MessageNode(node, "Couldn't read this commit: " + error));
+                return;
+            }
+            node.Details = details;
+            node.Files = details.Files
+                .OrderByDescending(f => f.Path == entry.PathAtCommit)
+                .ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase)
+                .Select(f => new FileNode(f, node, indent: true, highlight: f.Path == entry.PathAtCommit))
+                .ToList();
+            if (!node.IsExpanded) return;
+            RemoveChildren(node);
+            var index = _rows.IndexOf(node);
+            if (index >= 0) AddChildren(node, index + 1);
+        }
+
+        private void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case Key.Enter:
+                    Activate();
+                    e.Handled = true;
+                    break;
+                case Key.Right when _list.SelectedItem is CommitNode { IsWorking: false } c:
+                    if (!c.IsExpanded) c.IsExpanded = true;
+                    e.Handled = true;
+                    break;
+                case Key.Left when _list.SelectedItem is CommitNode { IsExpanded: true } c:
+                    c.IsExpanded = false;
+                    e.Handled = true;
+                    break;
+                case Key.Left when _list.SelectedItem is FileNode { Parent: { } p }:
+                    SelectRow(p);
+                    e.Handled = true;
+                    break;
+                case Key.Left when _list.SelectedItem is MessageNode m:
+                    SelectRow(m.Parent);
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        private void SelectRow(object row)
+        {
+            _list.SelectedItem = row;
+            if (_list.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item) item.Focus();
+        }
+
+        /// <summary>Double-click / Enter: a commit opens its diff of the followed file (or Inspect); a file row opens that file's diff.</summary>
         private void Activate()
         {
-            if (Root == null || Selected is not { } e) return;
-            if (e.PathAtCommit.Length > 0) OpenDiffAsync(Root, e).FileAndForget("GitLineHistory/ListDiff");
-            else Navigator.ShowInInspect(Root, e.Sha, activate: true);
+            if (Root is not { } root) return;
+            switch (_list.SelectedItem)
+            {
+                case CommitNode { WorkingFile: { } working }:
+                    DiffOpener.OpenWorkingAsync(root, working, "HEAD").FileAndForget("GitLineHistory/WorkingDiff");
+                    break;
+                case CommitNode { Entry: { } e }:
+                    if (e.PathAtCommit.Length > 0) OpenDiffAsync(root, e).FileAndForget("GitLineHistory/ListDiff");
+                    else Navigator.ShowInInspect(root, e.Sha, activate: true);
+                    break;
+                case FileNode { Parent: { Entry: { } e, Details: { } d } } f:
+                    DiffOpener.OpenAsync(root, f.File, e.Sha, d.Parents.Count > 0 ? d.Parents[0] : null).FileAndForget("GitLineHistory/FileDiff");
+                    break;
+            }
+        }
+
+        private static bool IsOnChevron(DependencyObject? source)
+        {
+            for (var d = source; d != null && d is not ListBoxItem; d = System.Windows.Media.VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+                if (d is System.Windows.Controls.Primitives.ToggleButton) return true;
+            return false;
         }
 
         private ContextMenu BuildMenu()
@@ -160,8 +301,5 @@ namespace GitLineHistory.Vsix.UI
                        ?? new ChangedFile(ChangeKind.Modified, entry.PathAtCommit, null, null, null);
             await DiffOpener.OpenAsync(root, file, details.Sha, details.Parents.Count > 0 ? details.Parents[0] : null);
         }
-
-        private static GridViewColumn Column(string header, string property, double width) =>
-            new GridViewColumn { Header = header, DisplayMemberBinding = new Binding(property), Width = width };
     }
 }

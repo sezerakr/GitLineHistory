@@ -25,7 +25,7 @@ Requirements: Visual Studio 2026, or 2022 version 17.14 or later (x64 or Arm64),
 | Window | What it does |
 |---|---|
 | Inspect | Commit details for the line under the caret, updating as you move (**Pin** to keep one). Uncommitted lines show the working-tree changes. Double-click a file for its diff. |
-| File History | Every commit that touched the active file, following renames. Follows the editor; filter box; right-click for diff, file at revision, blame before, compare. |
+| File History | GitLens-style list of every commit that touched the active file, following renames: author avatar, message, "author, 3 days ago" and SHA, plus an "Uncommitted changes" row when the file is modified. Expand a commit to see the files it changed. Follows the editor (or pin it); filter box; right-click for diff, file at revision, blame before, compare. |
 | Line History | Only the commits that changed the caret line or selected lines (works with unsaved edits). Follows the caret. |
 | Visual File History | Bubble timeline of the active file: one lane per author, bubble size = lines changed, additions/deletions bars, range buttons (All, 1 year … 1 month). Click = Inspect, double-click = diff. |
 | Commit Graph | All branches (or just HEAD) with lanes, branch/tag badges, an "Uncommitted changes" row, find box (Enter / Shift+Enter), loads more as you scroll and refreshes when branches change. |
@@ -46,6 +46,11 @@ Editor right-click menu → **Git Line History**:
 - Show Line's Commit in Commit Graph
 - Open Line in GitLab
 - and every window listed above
+
+Solution Explorer → right-click a file → **Git Line History**:
+
+- File History
+- Visual File History
 
 All of them can be bound to keys under Tools → Options → Environment → Keyboard (search for `GitLineHistory`).
 

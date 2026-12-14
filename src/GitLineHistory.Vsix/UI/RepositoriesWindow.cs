@@ -65,12 +65,8 @@ namespace GitLineHistory.Vsix.UI
         {
             Ui.ThemeRoot(this);
             Ui.ThemeList(_tree);
-            var dock = new DockPanel { Margin = new Thickness(8) };
-            var toolbar = Ui.Toolbar(Ui.Button("Refresh", Refresh), _header);
-            DockPanel.SetDock(toolbar, Dock.Top);
-            dock.Children.Add(toolbar);
-            dock.Children.Add(_tree);
-            Content = dock;
+            _header.Margin = new Thickness(6, 0, 0, 0);
+            Content = Ui.Frame(Ui.Toolbar(Ui.IconButton(KnownMonikers.Refresh, "Refresh", Refresh), _header), _tree);
             _header.Text = "Open a file or solution in a git repository.";
             _tree.MouseDoubleClick += (_, e) =>
             {

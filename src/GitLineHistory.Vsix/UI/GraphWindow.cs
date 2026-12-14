@@ -166,14 +166,11 @@ namespace GitLineHistory.Vsix.UI
                 e.Handled = true;
             };
 
-            var dock = new DockPanel { Margin = new Thickness(8) };
-            var toolbar = Ui.Toolbar(_allBranches, Ui.Button("Refresh", Reload), Ui.Text("Find:", muted: true), _search,
-                Ui.Button("Next", () => FindNext(false), "Next match (Enter)"), Ui.Button("Previous", () => FindNext(true), "Previous match (Shift+Enter)"), _status);
-            ((FrameworkElement)toolbar.Children[2]).Margin = new Thickness(12, 0, 4, 0);
-            DockPanel.SetDock(toolbar, Dock.Top);
-            dock.Children.Add(toolbar);
-            dock.Children.Add(_list);
-            Content = dock;
+            _status.Margin = new Thickness(8, 0, 0, 0);
+            var toolbar = Ui.Toolbar(_allBranches, Ui.IconButton(KnownMonikers.Refresh, "Refresh", Reload), Ui.ToolbarSeparator(), _search,
+                Ui.IconButton(KnownMonikers.Previous, "Previous match (Shift+Enter)", () => FindNext(true)),
+                Ui.IconButton(KnownMonikers.Next, "Next match (Enter)", () => FindNext(false)), _status);
+            Content = Ui.Frame(toolbar, _list);
             _status.Text = "Open a file or solution in a git repository.";
 
             _refreshDelay.Tick += (_, _) =>

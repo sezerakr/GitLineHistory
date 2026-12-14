@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,7 @@ namespace GitLineHistory.Vsix.UI
 
         internal static FollowHistoryControl? Control { get; private set; }
         private static bool _pendingRefresh;
+        private static string? _pendingPath;
 
         public override string GetTitle(int toolWindowId) => "Git File History";
 
@@ -34,9 +36,20 @@ namespace GitLineHistory.Vsix.UI
         public override Task<FrameworkElement> CreateAsync(int toolWindowId, CancellationToken cancellationToken)
         {
             Control = new FollowHistoryControl(lineMode: false);
-            if (_pendingRefresh) Control.Refresh(unpin: true);
+            if (_pendingPath != null) Control.ShowFile(_pendingPath);
+            else if (_pendingRefresh) Control.Refresh(unpin: true);
             _pendingRefresh = false;
+            _pendingPath = null;
             return Task.FromResult<FrameworkElement>(Control);
+        }
+
+        /// <summary>Shows the history of a file chosen outside the editor (Solution Explorer), pinned to it.</summary>
+        internal static async Task ShowFileAsync(string path)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (Control != null) Control.ShowFile(path);
+            else _pendingPath = path;
+            await ToolWindowShower.ShowAsync(PaneGuid, activate: true);
         }
 
         /// <summary>Shows the window for the active document.</summary>
@@ -98,38 +111,41 @@ namespace GitLineHistory.Vsix.UI
         private readonly bool _lineMode;
         private readonly ToggleButton _follow;
         private readonly ToggleButton _pin;
-        private readonly TextBox _filter = Ui.SearchBox("Filter by subject, author or SHA", 180);
-        private readonly TextBlock _title = Ui.Text("", bold: true, bottom: 6);
+        private readonly TextBox _filter = Ui.SearchBox("Filter commits by message, author or SHA (Esc clears)", 180);
+        private readonly CrispImage _icon = new CrispImage { Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        private readonly TextBlock _title = Ui.Text("", bold: true);
+        private readonly TextBlock _info = Ui.Text("", muted: true);
         private readonly CommitList _list = new CommitList();
         private readonly DispatcherTimer _lineDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
         private string? _key;
         private string? _loadedTitle;
+        private string _folder = "";
         private CancellationTokenSource? _cts;
 
         public FollowHistoryControl(bool lineMode)
         {
             _lineMode = lineMode;
             Ui.ThemeRoot(this);
-            _follow = Ui.Toggle("Follow editor", true, on => { if (on) Refresh(); }, lineMode ? "Show the history of the caret line or selection as it changes" : "Show the history of the active file");
-            _pin = Ui.Toggle("Pin", false, on => { if (!on) Refresh(); }, "Keep showing this history");
+            (_follow, _pin) = Ui.FollowAndPin(
+                lineMode ? "Follow the caret: show the history of the caret line or selection as it changes" : "Follow the editor: show the history of the active file",
+                "Pin: keep showing this history",
+                () => Refresh());
             _filter.TextChanged += (_, _) =>
             {
                 _list.SetFilter(_filter.Text);
                 UpdateTitle();
             };
 
-            var dock = new DockPanel { Margin = new Thickness(8) };
-            var toolbar = Ui.Toolbar(_follow, _pin, Ui.Button("Refresh", () => Refresh(force: true)), Ui.Text("Filter:", muted: true), _filter);
-            ((FrameworkElement)toolbar.Children[3]).Margin = new Thickness(6, 0, 4, 0);
-            DockPanel.SetDock(toolbar, Dock.Top);
-            DockPanel.SetDock(_title, Dock.Top);
-            dock.Children.Add(toolbar);
-            dock.Children.Add(_title);
-            dock.Children.Add(_list);
-            Content = dock;
-            _title.Text = lineMode
-                ? "Move the caret or select lines in a file under git."
-                : "Open a file under git to see its history.";
+            var toolbar = Ui.ToolbarWithFill(_filter, _follow, _pin, Ui.IconButton(KnownMonikers.Refresh, "Refresh", () => Refresh(force: true)));
+            var header = new DockPanel { Margin = new Thickness(10, 8, 10, 2) };
+            _title.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(_icon, Dock.Left);
+            DockPanel.SetDock(_title, Dock.Left);
+            header.Children.Add(_icon);
+            header.Children.Add(_title);
+            header.Children.Add(_info);
+            Content = Ui.Frame(toolbar, _list, header);
+            SetHeader(null, lineMode ? "Move the caret or select lines in a file under git." : "Open a file under git, or right-click one in Solution Explorer.");
 
             _lineDelay.Tick += (_, _) =>
             {
@@ -152,6 +168,45 @@ namespace GitLineHistory.Vsix.UI
             IsVisibleChanged += (_, _) => { if (IsVisible && _pin.IsChecked != true) Refresh(); };
         }
 
+        /// <summary>Header: file icon, bold title, dimmed details (folder, commit count, status).</summary>
+        private void SetHeader(string? title, string info, string? iconPath = null)
+        {
+            _title.Text = title ?? "";
+            _title.Visibility = title == null ? Visibility.Collapsed : Visibility.Visible;
+            _info.Text = info;
+            if (iconPath != null) _icon.Moniker = Ui.FileIcon(iconPath);
+            _icon.Visibility = iconPath != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>History of <paramref name="path"/>, pinned so the editor doesn't replace it (file mode only).</summary>
+        public void ShowFile(string path)
+        {
+            _pin.IsChecked = true;
+            ShowFileAsync(path).FileAndForget("GitLineHistory/ShowFile");
+        }
+
+        private async Task ShowFileAsync(string path)
+        {
+            var history = CoreServices.Instance.History;
+            var repos = CoreServices.Instance.Repos;
+            if (history == null || repos == null)
+            {
+                SetHeader(null, CoreServices.MissingGitText);
+                return;
+            }
+            await TaskScheduler.Default;
+            var repo = await repos.FindAsync(path, default);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (repo == null)
+            {
+                SetHeader(Path.GetFileName(path), "isn't in a git repository.", path);
+                _list.Clear();
+                return;
+            }
+            _key = repo.Root + "|" + repo.RelativePath + "|";
+            Load(repo, Path.GetFileName(repo.RelativePath), ct => history.FileHistoryAsync(repo, ct), withWorking: true);
+        }
+
         /// <summary>Reloads for the editor's current file or lines; skips the reload when nothing changed.</summary>
         public void Refresh(bool force = false, bool unpin = false)
         {
@@ -171,7 +226,7 @@ namespace GitLineHistory.Vsix.UI
             var target = history == null || commits == null ? null : await HistoryTarget.ResolveAsync(ctx);
             if (target == null || history == null || commits == null)
             {
-                if (force) _title.Text = CoreServices.Instance.IsAvailable ? "This file isn't in a git repository." : CoreServices.MissingGitText;
+                if (force) SetHeader(null, CoreServices.Instance.IsAvailable ? "This file isn't in a git repository." : CoreServices.MissingGitText);
                 return;
             }
             var repo = target.Repo;
@@ -182,7 +237,7 @@ namespace GitLineHistory.Vsix.UI
                 var key = repo.Root + "|" + repo.RelativePath + "|" + revision;
                 if (!force && key == _key) return;
                 _key = key;
-                Load(repo, fileName, ct => history.FileHistoryAsync(repo, ct, revision));
+                Load(repo, fileName, ct => history.FileHistoryAsync(repo, ct, revision), withWorking: revision == null);
                 return;
             }
 
@@ -213,32 +268,41 @@ namespace GitLineHistory.Vsix.UI
             });
         }
 
-        /// <summary>"file — 12 commits", or "file — 3 of 12 commits match the filter".</summary>
+        /// <summary>"src/Core · 12 commits", or "src/Core · 3 of 12 commits match".</summary>
         private void UpdateTitle()
         {
             if (_loadedTitle == null) return;
             var total = _list.Count;
             var noun = $"commit{(total == 1 ? "" : "s")}";
-            _title.Text = _filter.Text.Trim().Length == 0
-                ? $"{_loadedTitle} — {total} {noun}"
-                : $"{_loadedTitle} — {_list.VisibleCount} of {total} {noun} match the filter";
+            var count = _filter.Text.Trim().Length == 0 ? $"{total} {noun}" : $"{_list.VisibleCount} of {total} {noun} match";
+            _info.Text = _folder.Length > 0 ? $"{_folder}  ·  {count}" : count;
         }
 
-        private void Load(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load)
+        private void Load(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load, bool withWorking = false)
         {
             _cts?.Cancel();
             var cts = _cts = new CancellationTokenSource();
             _loadedTitle = null;
-            _title.Text = $"{title} — loading…";
-            LoadAsync(repo, title, load, cts.Token).FileAndForget("GitLineHistory/FollowHistory");
+            _folder = Path.GetDirectoryName(repo.RelativePath.Replace('/', Path.DirectorySeparatorChar))?.Replace(Path.DirectorySeparatorChar, '/') ?? "";
+            SetHeader(title, "Loading…", repo.RelativePath);
+            LoadAsync(repo, title, load, withWorking && !_lineMode, cts.Token).FileAndForget("GitLineHistory/FollowHistory");
         }
 
-        private async Task LoadAsync(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load, CancellationToken ct)
+        private async Task LoadAsync(RepoInfo repo, string title, Func<CancellationToken, Task<IReadOnlyList<HistoryEntry>>> load, bool withWorking, CancellationToken ct)
         {
             await TaskScheduler.Default;
             IReadOnlyList<HistoryEntry>? entries = null;
+            ChangedFile? working = null;
             string? error = null;
-            try { entries = await load(ct); }
+            try
+            {
+                entries = await load(ct);
+                if (withWorking && CoreServices.Instance.Status is { } status)
+                {
+                    var changes = await status.GetChangesAsync(repo.Root, ct);
+                    working = changes.FirstOrDefault(c => string.Equals(c.Path, repo.RelativePath, StringComparison.OrdinalIgnoreCase));
+                }
+            }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) { error = e.Message; }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
@@ -246,10 +310,10 @@ namespace GitLineHistory.Vsix.UI
             if (entries == null)
             {
                 _list.Clear();
-                _title.Text = $"{title} — {error}";
+                SetHeader(title, error ?? "", repo.RelativePath);
                 return;
             }
-            _list.SetEntries(repo.Root, entries);
+            _list.SetEntries(repo.Root, entries, working);
             _loadedTitle = title;
             UpdateTitle();
         }

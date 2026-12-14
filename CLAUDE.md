@@ -30,7 +30,7 @@ dotnet test tests/GitLineHistory.Core.Tests
 - **No option injection.** User-supplied refs go through `RefGuard`, which rejects names starting with `-`.
 - **Git timeouts:** 15 s by default, 60 s for heavy commands (graph pages, search, compare).
 - **New logic goes in Core, with tests first.** Write the tests against real temp repos (`TestRepo`), not mocks of git output.
-- **UI is built in code** (WPF, no XAML views) and themed only with VS theme keys (`EnvironmentColors`, `TreeViewColors`, `SearchControlColors`, …) so every VS theme works. Shared helpers are in `UI/Ui.cs`.
+- **UI is built in code** (WPF, no XAML views) and themed only with VS theme keys (`EnvironmentColors`, `TreeViewColors`, `SearchControlColors`, …) so every VS theme works. Shared helpers are in `UI/Ui.cs`. Shared styles and the row templates for the commit list are in `UI/Theme.xaml`, a resource dictionary. Toolbars use VS icons (`KnownMonikers`) for actions such as Follow, Pin and Refresh.
 - **Commits** use Conventional Commits with a `core` or `vsix` scope, e.g. `feat(core): …` or `fix(vsix): …`.
 
 ## Releasing
